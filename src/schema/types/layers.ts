@@ -3,8 +3,10 @@
 import type { AnimationSpec, LayerClock, LayerLink } from '../../animation/types';
 import type { Effects, Fill, Interaction, PinConstraints, PositionShorthand, Radius, Stroke, TextContent, TextStyle } from './primitives';
 import type { ScriptLayer } from './script-layer';
+import type { TableLayer } from './table-layer';
 
 export type { ScriptLayer } from './script-layer';
+export type { TableLayer, TableCellStyle } from './table-layer';
 
 // ── Layer Types ─────────────────────────────────────────────
 export type LayerType =
@@ -44,7 +46,8 @@ export type LayerType =
   | 'tooltip'
   | 'callout'
   | 'progress'
-  | 'script';
+  | 'script'
+  | 'table';
 
 // ── Base Layer ──────────────────────────────────────────────
 export interface BaseLayer {
@@ -677,5 +680,6 @@ export type Layer =
   | TooltipLayer
   | CalloutLayer
   | ProgressLayer
-  | ScriptLayer;
+  | ScriptLayer
+  | TableLayer;
 

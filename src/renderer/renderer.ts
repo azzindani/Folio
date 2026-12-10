@@ -19,6 +19,7 @@ import {
 } from './layer-renderers';
 import { renderVideo } from './layer-renderers-video';
 import { renderScript } from './layer-renderers-script';
+import { renderTable } from './table-renderer';
 import { overlayPoses, type PoseMap } from './pose-overlay';
 
 export interface RenderOptions {
@@ -260,6 +261,7 @@ function renderLayerUncached(layer: Layer, svg: SVGSVGElement): SVGElement {
     case 'tooltip':             el = renderTooltip(layer, svg); break;
     case 'callout':             el = renderCallout(layer, svg); break;
     case 'progress':            el = renderProgress(layer, svg); break;
+    case 'table':               el = renderTable(layer); break;
     default:                    el = renderPlaceholder(layer, svg); break;
   }
 

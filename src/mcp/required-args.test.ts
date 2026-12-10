@@ -86,7 +86,9 @@ describe('a tool enforces the arguments it promises', () => {
 // named here with a reason. Adding an op and forgetting fails the suite.
 const EXEMPT: Record<string, string[]> = {
   // no-argument scans and menus
-  manage_design: ['browse', 'gallery', 'icon_search'],
+  manage_design: ['browse', 'gallery', 'icon_search',
+    // either text (free) or design_path + layer_id — measureText names what is missing
+    'measure'],
   themes: ['packs'],
   templates: ['list'],
   presentation: ['remote'],

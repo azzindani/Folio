@@ -535,10 +535,14 @@ Chart:     {type:"chart", chart:"bar"|"line"|"area"|"pie"|"donut", pos:[..], dat
 KPI:       {type:"kpi_card", pos:[..], label:"Revenue", value:"$1.2M", delta:"+12%", icon:"dollar-sign", fill:"#16213E"}
 Component: {type:"component", pos:[..], ref:"<saved-id>", slots:{...}}  (make one via templates(op:save_component))
   NOTE: chart + kpi_card render in the editor & HTML export but NOT in PNG (they use foreignObject).
+Table:     {type:"table", pos:[..], rows:[["Field","Data"],["Law","Public"]], columns:[2,1], size:20, font:"Inter",
+            sheet:true (A/B/C strip + row numbers), header_fill, zebra, grid, cells:{B3:{fill,strike,bold,color}}}  — plain SVG, renders everywhere.
 
 Text shorthand fields:  text, font, size, weight, color, align, line_height, letter_spacing, text_decoration:"underline"|"line-through"
   font = any family ("Playfair Display","Bebas Neue","Inter","IBM Plex Mono"…) — set it per layer for real type hierarchy.
   line_height (alias lh): 1.0–1.05 tight display, 1.5 body.  letter_spacing (alias track): -2..-1 big headlines, +1.5 uppercase mono labels.
+  Paragraph craft: hang:30 (wrapped lines start 30px in; "a.\tclause" jumps to the hang) · paragraph_spacing:12 (gap after each \n)
+  highlight:"#F7D94C" + highlight_style:"marker" → a ragged highlighter stroke instead of a flat band. Measure first: manage_design {op:"measure"}.
   Aliases accepted: content→text, font_size→size, symbol→icon, url/href→src, lh→line_height, track/tracking→letter_spacing.
 Fill shorthand:         "#hex" | "rgba(r,g,b,a)" | {type:"linear",angle:135,stops:[{color:"#a",position:0},{color:"#b",position:100}]}
   (position is 0–100; "gradient"/pos:0-1 are tolerated and normalized)

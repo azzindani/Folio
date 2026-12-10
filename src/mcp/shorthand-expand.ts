@@ -20,6 +20,7 @@ import { fitPresetToBox, isFittablePreset } from './preset-fit';
 import { attachAuthoredSpec } from './design-spec';
 import { coerceShorthandLayers } from './shorthand-coerce';
 import { keepsRule, repeatAsGallery, galleryOf } from './shorthand-repeat-rule';
+import { expandTable } from './shorthand-table';
 
 // Two things happen to every expanded layer here, and only to presets:
 //
@@ -349,6 +350,9 @@ function expandShorthandLayer(sh: ShorthandLayer): Layer {
         ...(typeof sh.variant === 'string' ? { variant: sh.variant } : {}),
         ...(sh.overrides && typeof sh.overrides === 'object' ? { overrides: sh.overrides } : {}),
       } as Layer;
+
+    case 'table':
+      return expandTable(sh, base);
 
     case 'chart':
       return {
