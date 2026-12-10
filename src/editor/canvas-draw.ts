@@ -14,11 +14,13 @@ export function drawRuler(
   axis: 'h' | 'v',
   unit: RulerUnit = 'px',
 ): void {
-  const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
-  const bg      = isDark ? '#1e1e2e' : '#f0efee';
-  const border  = isDark ? '#2d2d4e' : '#d1cfc9';
-  const tickClr = isDark ? '#555577' : '#aaa9a5';
-  const textClr = isDark ? '#7a7a9a' : '#888682';
+  // The chrome's own tokens, so the rulers follow the theme (and any retheme) with no second palette here.
+  const css = getComputedStyle(document.documentElement);
+  const tok = (name: string, fallback: string): string => css.getPropertyValue(name).trim() || fallback;
+  const bg      = tok('--color-surface', '#18181b');
+  const border  = tok('--color-border', '#2a2a2f');
+  const tickClr = tok('--color-border-strong', '#3a3a41');
+  const textClr = tok('--color-text-dim', '#5d5d66');
 
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0,

@@ -7,36 +7,39 @@
 
 /* ── DESIGN TOKENS ────────────────────────────────────────── */
 :root {
-  /* Dark theme (default) */
-  --color-bg:           #0d0d14;
-  --color-surface:      #16161f;
-  --color-surface-2:    #1e1e2a;
-  --color-surface-3:    #252535;
-  --color-border:       #2a2a3e;
-  --color-border-strong:#3a3a55;
-  --color-text:         #e2e2ea;
-  --color-text-muted:   #7a7a9a;
-  --color-text-dim:     #3a3a55;
-  --color-primary:      #6c5ce7;
-  --color-primary-hover:#7d6ff0;
-  --color-accent:       #e94560;
-  --color-success:      #00b894;
-  --color-warning:      #fdcb6e;
-  --color-error:        #ff6b6b;
+  /* Dark theme (default) — graphite neutrals, one blue accent. The old navy +
+     violet read as 2020 SaaS; editors people use daily (Figma, Framer, Linear)
+     keep the chrome neutral so the only colour on screen is the design's. */
+  --color-bg:           #0e0e10;
+  --color-surface:      #18181b;
+  --color-surface-2:    #1f1f23;
+  --color-surface-3:    #28282d;
+  --color-border:       #2a2a2f;
+  --color-border-strong:#3a3a41;
+  --color-text:         #ececef;
+  --color-text-muted:   #9a9aa3;
+  --color-text-dim:     #5d5d66;
+  --color-primary:      #3d8bfd;
+  --color-primary-hover:#5a9cfd;
+  --color-accent:       #3d8bfd;
+  --color-success:      #34c77b;
+  --color-warning:      #f2b53b;
+  --color-error:        #f06363;
 
   /* Typography */
   --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
 
   /* Radii */
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 16px;
+  --radius-sm: 5px;
+  --radius-md: 7px;
+  --radius-lg: 12px;
 
   /* Shadows */
-  --shadow-sm: 0 2px 8px rgba(0,0,0,.3);
-  --shadow-md: 0 4px 24px rgba(0,0,0,.4);
-  --shadow-lg: 0 8px 48px rgba(0,0,0,.5);
+  /* Flat chrome: depth comes from surface steps and hairlines, never shadows. */
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
 
   /* Layout dims */
   --toolbar-height:       48px;
@@ -58,21 +61,21 @@
 
 /* ── LIGHT THEME ──────────────────────────────────────────── */
 [data-theme="light"] {
-  --color-bg:            #f0efee;
+  --color-bg:            #f4f4f5;
   --color-surface:       #ffffff;
-  --color-surface-2:     #f3f2f1;
-  --color-surface-3:     #edebe9;
-  --color-border:        #d2d0ce;
-  --color-border-strong: #b3b0ad;
-  --color-text:          #323130;
-  --color-text-muted:    #605e5c;
-  --color-text-dim:      #a19f9d;
-  --color-primary:       #0078d4;
-  --color-primary-hover: #106ebe;
-  --color-accent:        #d83b01;
-  --color-success:       #107c10;
-  --color-warning:       #797673;
-  --color-error:         #a4262c;
+  --color-surface-2:     #f6f6f7;
+  --color-surface-3:     #ececee;
+  --color-border:        #e4e4e7;
+  --color-border-strong: #d1d1d6;
+  --color-text:          #18181b;
+  --color-text-muted:    #6b6b74;
+  --color-text-dim:      #a1a1aa;
+  --color-primary:       #2563eb;
+  --color-primary-hover: #1d4ed8;
+  --color-accent:        #2563eb;
+  --color-success:       #15803d;
+  --color-warning:       #b45309;
+  --color-error:         #dc2626;
 }
 
 /* ── RESET ────────────────────────────────────────────────── */
@@ -279,7 +282,7 @@ html, body {
   outline: none;
   padding: 0 4px;
 }
-.fb-input:focus { background: rgba(108,92,231,.06); }
+.fb-input:focus { background: color-mix(in srgb, var(--color-primary) 6%, transparent); }
 [data-theme="light"] .fb-input:focus { background: rgba(0,120,212,.05); }
 .fb-input::placeholder { color: var(--color-text-dim); }
 
@@ -870,7 +873,9 @@ html, body {
   position: relative;
   border: 1px solid var(--color-border);
 }
-.viewport-pane.active { border-color: var(--color-primary); }
+/* A single pane needs no frame; the active ring only tells split panes apart. */
+.viewport-layout--single > .viewport-pane { border-color: transparent; }
+.viewport-layout:not(.viewport-layout--single) > .viewport-pane.active { border-color: var(--color-primary); }
 .viewport-pane > .canvas-area {
   width: 100%; height: 100%;
   position: relative;
@@ -2133,30 +2138,13 @@ button:focus:not(:focus-visible) { outline: none; }
 
 /* Empty-state: shown when nothing is selected. */
 .prop-empty { padding: 0; }
-.prop-empty-hero {
-  text-align: center;
-  padding: 28px 16px 20px;
-  border-bottom: 1px solid var(--color-border);
-}
-.prop-empty-icon {
-  font-size: 28px;
-  color: var(--color-text-dim);
-  opacity: 0.7;
-  margin-bottom: 6px;
-}
-.prop-empty-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--color-text);
-  margin-bottom: 4px;
-}
 .prop-empty-hint {
   font-size: 11px;
-  color: var(--color-text-muted);
+  color: var(--color-text-dim);
   line-height: 1.5;
-  max-width: 240px;
-  margin: 0 auto;
+  padding: 10px 12px;
 }
+.prop-empty-hint kbd { font-size: 10px; }
 .prop-info-row {
   display: flex;
   justify-content: space-between;
@@ -2901,7 +2889,6 @@ body.clip-reframing, body.clip-reframing * { cursor: grab !important; }
   /* The "No selection" hero is a 130px illustration of the fact that you have
      not tapped anything, and it sat on top of the document facts you opened the
      sheet to read. One line, and the facts move up into view. */
-  .prop-empty-hero { padding: 12px 16px 10px; }
   .prop-empty-icon { display: none; }
   .prop-empty-hint { font-size: 11px; }
 
@@ -3411,3 +3398,167 @@ body.clip-reframing, body.clip-reframing * { cursor: grab !important; }
   color: #fff;
   background: rgba(0, 0, 0, .55);
 }
+
+/* ── PHASE 1 — dead chrome off (desktop too) ─────────────────
+   The formula bar only exists while a layer is selected; the empty grey
+   sentence was a row of nothing. The minimap duplicated the canvas beside it. */
+#app.no-selection { --formula-bar-height: 0px; }
+#app.no-selection .formula-bar { display: none; }
+.properties-panel .minimap-container { display: none; }
+
+/* ── PHASE 1 — chrome restyle ────────────────────────────────
+   Quiet chrome: ghost buttons, one filled primary (Export), a neutral
+   segmented switch, rails that mark the active panel with a surface step
+   instead of a coloured bar. */
+:root { --toolbar-height: 44px; }
+html, body { font-size: 13px; }
+.toolbar .toolbar-slash { color: var(--color-text-dim); font-size: 15px; font-weight: 300; }
+.toolbar .toolbar-project-name { color: var(--color-text); font-size: 13px; font-weight: 500; }
+.toolbar .btn:not(.btn-primary) {
+  background: transparent; border-color: transparent; color: var(--color-text-muted);
+}
+.toolbar .btn:not(.btn-primary):hover { background: var(--color-surface-3); color: var(--color-text); }
+.toolbar .btn-icon { width: 30px; height: 30px; min-height: 30px; }
+.toolbar .btn-primary { font-weight: 600; padding: 5px 14px; }
+.toolbar-theme-select {
+  appearance: none; -webkit-appearance: none;
+  background: transparent; border: 1px solid transparent; border-radius: var(--radius-sm);
+  color: var(--color-text-muted); font: 500 12px var(--font-sans);
+  padding: 5px 22px 5px 8px; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 11px) 52%, calc(100% - 7px) 52%;
+  background-size: 4px 4px; background-repeat: no-repeat;
+}
+.toolbar-theme-select:hover { background-color: var(--color-surface-3); color: var(--color-text); }
+.mode-toggle {
+  background: var(--color-surface-2); border: 1px solid var(--color-border);
+  border-radius: var(--radius-md); padding: 2px; gap: 2px;
+}
+.mode-toggle button { border-radius: var(--radius-sm); padding: 4px 12px; font-size: 12px; font-weight: 500; }
+.mode-toggle button:hover { color: var(--color-text); }
+.mode-toggle button.active { background: var(--color-surface-3); color: var(--color-text); }
+.act-btn { width: 34px; height: 34px; }
+.act-btn.active { color: var(--color-text); background: var(--color-surface-3); }
+.act-btn.active::before { display: none; }
+.btn { font-weight: 500; }
+
+/* ── PHASE 2 — floating tool bar ─────────────────────────────
+   Tools float over the foot of the canvas (desktop), so the left column is
+   the layer tree's alone. Touch layouts hide it: their Tools sheet reads the
+   same buttons (mobile-panels.ts). */
+.canvas-stage { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
+.canvas-stage > .tools-panel { display: none; }
+@media (min-width: 1024px), (pointer: fine) {
+  .canvas-stage > .tools-panel {
+    position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 2px;
+    padding: 4px; max-height: none; overflow: visible;
+    background: var(--color-surface); border: 1px solid var(--color-border-strong);
+    border-radius: 12px; z-index: 60;
+  }
+  .canvas-stage > .tools-panel .tool-btn { width: 32px; height: 32px; border-radius: 8px; }
+  .canvas-stage > .tools-panel .tool-section-sep { width: 1px; height: 18px; margin: 0 4px; grid-column: auto; }
+}
+.tool-btn.active { background: var(--color-primary); border-color: transparent; color: #fff; }
+
+/* ── PHASE 2 — layer tree ────────────────────────────────────
+   Rows read like a file tree: monoline type icons, a tinted (not filled)
+   selection, no z-number column (order IS the list), chevrons that turn. */
+.layer-panel > .panel-header { padding: 12px 12px 6px; }
+.layer-list { padding: 0 6px 8px; }
+.layer-row { min-height: 28px; border-radius: 6px; gap: 6px; padding-right: 6px; color: var(--color-text); }
+.layer-row:hover { background: var(--color-surface-2); }
+.layer-row.selected { background: color-mix(in srgb, var(--color-primary) 20%, transparent); color: var(--color-text); }
+.layer-row.selected .layer-icon { color: var(--color-primary); }
+.layer-z { display: none; }
+.layer-icon { display: flex; align-items: center; justify-content: center; color: var(--color-text-muted); }
+.layer-collapse-btn svg { transition: transform .12s; }
+.layer-collapse-btn[aria-expanded="true"] svg { transform: rotate(90deg); }
+.layer-row.selected .layer-collapse-btn,
+.layer-row.selected .layer-vis-btn,
+.layer-row.selected .layer-lock-btn { color: var(--color-text-muted); }
+.layer-row.selected .layer-vis-btn, .layer-row.selected .layer-lock-btn { opacity: 0; }
+.layer-row:hover .layer-vis-btn, .layer-row:hover .layer-lock-btn,
+.layer-lock-btn.active, .layer-vis-btn[aria-pressed="true"] { opacity: 1; }
+.layer-vis-btn:hover, .layer-lock-btn:hover { background: var(--color-surface-3); color: var(--color-text); }
+.panel-header { font-size: 11px; font-weight: 600; letter-spacing: .02em; text-transform: none; color: var(--color-text-muted); }
+
+/* ── PHASE 3 — inspector fields ──────────────────────────────
+   Compact, Figma-style: a field is a filled box with its key inside
+   (X 72, W 400), labelled rows put the label left and the control right,
+   and section headers are sentence case. Inline styles some panels still
+   carry on inputs are overridden here so every field reads the same. */
+.properties-content { font-size: 12px; }
+.prop-section { padding: 10px 12px; }
+.prop-section-header {
+  font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none;
+  color: var(--color-text); padding: 2px 0 4px;
+}
+.prop-section-header::after { content: ''; width: 6px; height: 6px; border-right: 1.5px solid var(--color-text-dim); border-bottom: 1.5px solid var(--color-text-dim); transform: rotate(45deg); margin-right: 3px; }
+.prop-section.collapsed .prop-section-header::after { transform: rotate(-45deg); }
+.prop-section-body { display: flex; flex-direction: column; gap: 6px; }
+.properties-content .prop-input,
+.properties-content input[type="number"].prop-input,
+.properties-content input[type="text"].prop-input,
+.properties-content select.prop-input,
+.properties-content textarea.prop-input {
+  width: 100%; min-width: 0; height: 28px;
+  background: var(--color-surface-2) !important; border: 1px solid transparent !important;
+  border-radius: 6px !important; color: var(--color-text) !important;
+  padding: 0 8px !important; font: 400 12px var(--font-sans) !important; outline: none;
+  font-variant-numeric: tabular-nums;
+}
+.properties-content .prop-input:hover { border-color: var(--color-border-strong) !important; }
+.properties-content .prop-input:focus { border-color: var(--color-primary) !important; background: var(--color-surface) !important; }
+.properties-content textarea.prop-input { height: auto; min-height: 64px; padding: 6px 8px !important; resize: vertical; line-height: 1.45; }
+.pf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pf-box { position: relative; display: flex; align-items: center; min-width: 0; }
+.pf-box > .pf-k {
+  position: absolute; left: 8px; font-size: 11px; color: var(--color-text-dim);
+  pointer-events: none; z-index: 1; min-width: 12px;
+}
+.properties-content .pf-box > .pf-k + input.prop-input { padding-left: 26px !important; }
+.pf-row { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 8px; min-height: 28px; }
+.pf-l { font-size: 11px; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-color { gap: 0; background: var(--color-surface-2); border-radius: 6px; padding-left: 5px; }
+.pf-color .color-well { width: 18px; height: 18px; border-radius: 4px; flex-shrink: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(127,127,127,.35); }
+.properties-content .pf-color .prop-input { background: transparent !important; font-family: var(--font-mono) !important; font-size: 11px !important; }
+.pin-chips { display: flex; gap: 4px; }
+.pin-btn {
+  width: 28px; height: 24px; border-radius: 6px; border: 1px solid var(--color-border);
+  background: transparent; color: var(--color-text-muted); font: 600 10px var(--font-sans); cursor: pointer;
+}
+.pin-btn:hover { color: var(--color-text); border-color: var(--color-border-strong); }
+.pin-btn.on { background: color-mix(in srgb, var(--color-primary) 20%, transparent); border-color: var(--color-primary); color: var(--color-text); }
+.pf-font .prop-input { font-size: 13px !important; }
+.properties-content .pf-box > .pf-k + input.prop-input { padding-left: calc(14px + var(--kw, 1) * 6.5px) !important; }
+.pf-grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+.pp-toggles { display: flex; gap: 6px; flex-wrap: wrap; }
+.pp-toggle {
+  display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px;
+  border-radius: 6px; border: 1px solid var(--color-border); background: transparent;
+  color: var(--color-text-muted); font: 500 11px var(--font-sans); cursor: pointer;
+}
+.pp-toggle:hover { color: var(--color-text); border-color: var(--color-border-strong); }
+.pp-toggle.on { color: var(--color-text); background: color-mix(in srgb, var(--color-primary) 20%, transparent); border-color: var(--color-primary); }
+
+/* ── PHASE 4 — phone dock, quieter ───────────────────────────
+   Same structure the phone rules fixed (one Play, the view switch in the
+   dock); the current view is a neutral surface step like the desktop switch,
+   not a solid blue block, and the nav row is muted until active. */
+@media (max-width: 1023px) and (pointer: coarse) {
+  .dock-mode.active { background: var(--color-surface-3); color: var(--color-text); }
+  .dock-mode.active .dock-label { color: var(--color-text); }
+  .dock-label { font-weight: 500; font-size: 10px; }
+  .mob-nav-btn.active { color: var(--color-text); background: var(--color-surface-2); }
+  .toolbar-project-name { font-size: 15px; font-weight: 600; }
+}
+/* The canvas well sits a step below the panels in both themes, so a white or
+   cream page reads as paper on a desk, never as more panel. */
+:root { --color-canvas: #0b0b0d; }
+[data-theme="light"] { --color-canvas: #e6e6ea; }
+.canvas-section, .viewport-pane, .viewport-pane > .canvas-area { background: var(--color-canvas); }
+.fill-type-tabs { display: flex; gap: 2px; padding: 2px; margin-bottom: 6px; background: var(--color-surface-2); border-radius: 7px; }
+.fill-type-btn { flex: 1; height: 24px; border: 0; border-radius: 5px; background: transparent; color: var(--color-text-muted); font: 500 11px var(--font-sans); cursor: pointer; }
+.fill-type-btn:hover { color: var(--color-text); }
+.fill-type-btn.active { background: var(--color-surface); color: var(--color-text); box-shadow: inset 0 0 0 1px var(--color-border-strong); }

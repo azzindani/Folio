@@ -89,8 +89,9 @@ describe('LayerPanelManager — render on state change', () => {
       { id: 's', type: 'script', z: 2, x: 0, y: 0, width: 100, height: 100, js: 'folio.frame(() => {});' } as unknown as Layer,
       { id: 'v', type: 'video', z: 1, x: 0, y: 0, width: 100, height: 100, src: 'assets/video/a.mp4' } as unknown as Layer,
     ]));
-    const icons = [...wrapper.querySelectorAll('.layer-icon')].map(e => e.textContent);
-    expect(icons).toEqual(['{}', '▶']);
+    const icons = [...wrapper.querySelectorAll('.layer-icon')];
+    expect(icons.map(e => e.getAttribute('data-type'))).toEqual(['script', 'video']);
+    for (const e of icons) expect(e.querySelector('svg')).not.toBeNull();
   });
 
   it('renders "No layers" when design is empty', () => {

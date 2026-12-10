@@ -466,7 +466,7 @@ export abstract class CanvasBase {
       `font-weight:${layer.style?.font_weight ?? 400}`,
       `color:${layer.style?.color ?? '#ffffff'}`,
       `background:rgba(0,0,0,0.6)`,
-      `border:2px solid var(--color-accent,#6c5ce7)`,
+      `border:2px solid var(--color-primary)`,
       `outline:none`, `resize:none`,
       `padding:2px 4px`, `z-index:200`,
       `overflow:hidden`, `white-space:pre-wrap`,
@@ -512,8 +512,8 @@ export abstract class CanvasBase {
     const preview = document.createElement('div');
     preview.className = 'guide-preview';
     preview.style.cssText = axis === 'h'
-      ? `position:absolute;left:${this.rulerOffset()}px;right:0;height:1px;background:#6c5ce7;pointer-events:none;z-index:150;top:${e.clientY - vpRect.top + this.rulerOffset()}px`
-      : `position:absolute;top:${this.rulerOffset()}px;bottom:0;width:1px;background:#6c5ce7;pointer-events:none;z-index:150;left:${e.clientX - vpRect.left + this.rulerOffset()}px`;
+      ? `position:absolute;left:${this.rulerOffset()}px;right:0;height:1px;background:var(--color-primary);pointer-events:none;z-index:150;top:${e.clientY - vpRect.top + this.rulerOffset()}px`
+      : `position:absolute;top:${this.rulerOffset()}px;bottom:0;width:1px;background:var(--color-primary);pointer-events:none;z-index:150;left:${e.clientX - vpRect.left + this.rulerOffset()}px`;
     this.container.appendChild(preview);
 
     const onMove = (me: PointerEvent) => {
@@ -570,7 +570,7 @@ export abstract class CanvasBase {
         line.setAttribute('y1', '0'); line.setAttribute('y2', String(ch));
         line.setAttribute('x1', String(guide.position)); line.setAttribute('x2', String(guide.position));
       }
-      line.setAttribute('stroke', '#6c5ce7');
+      line.style.stroke = 'var(--color-primary)';
       line.setAttribute('stroke-width', String(1 / zoom));
       line.setAttribute('opacity', '0.7');
       line.style.cursor = 'pointer';

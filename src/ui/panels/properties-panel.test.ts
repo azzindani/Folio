@@ -101,7 +101,7 @@ describe('PropertiesPanelManager — no selection', () => {
   it('shows empty-state hint when nothing selected', () => {
     const { wrapper, state } = setup([makeRect()]);
     state.set('selectedLayerIds', []);
-    expect(wrapper.textContent).toContain('No selection');
+    expect(wrapper.textContent).toContain('Design');
     expect(wrapper.textContent).toContain('Click a layer');
   });
 

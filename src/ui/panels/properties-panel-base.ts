@@ -7,6 +7,7 @@ import { extractSVGColors } from '../../utils/svg-importer';
 import { flowGridMetrics } from '../../renderer/flow-layout';
 import { widthToSpan } from '../../editor/flow-edit';
 import { type DatasetInfo } from './report-fields';
+import { resolveToken } from '../../engine/token-resolver';
 
 export abstract class PropertiesPanelBase {
   protected container!: HTMLElement;
@@ -152,7 +153,7 @@ export abstract class PropertiesPanelBase {
 
   protected renderPositionFields(layer: Layer): string {
     if (this.isFlowReport()) return this.renderFlowPositionFields(layer);
-    return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">
+    return `<div class="pf-grid">
         ${this.renderNumberInput('x', 'X', layer.x ?? 0)}
         ${this.renderNumberInput('y', 'Y', layer.y ?? 0)}
         ${this.renderNumberInput('width', 'W', typeof layer.width === 'number' ? layer.width : 0)}
@@ -164,20 +165,11 @@ export abstract class PropertiesPanelBase {
   // Left+Right (or Top+Bottom) both lit → the layer STRETCHES on that axis.
   protected renderPinControl(layer: Layer): string {
     const c = (layer as { constraints?: Record<string, boolean> }).constraints ?? {};
-    const on = (k: string): string => c[k]
-      ? 'background:var(--color-accent,#3b82f6);color:#fff;border-color:var(--color-accent,#3b82f6)'
-      : 'background:var(--color-bg);color:var(--color-text-muted);border-color:var(--color-border)';
     const btn = (edge: string, label: string): string =>
-      `<button type="button" class="pin-btn" data-pin="${edge}" title="Pin ${edge}"
-        style="width:22px;height:22px;border:1px solid;border-radius:4px;font-size:10px;cursor:pointer;padding:0;${on(edge)}">${label}</button>`;
+      `<button type="button" class="pin-btn${c[edge] ? ' on' : ''}" data-pin="${edge}" title="Pin ${edge} — keeps this edge's offset when the canvas resizes" aria-pressed="${c[edge] === true}">${label}</button>`;
     return `
-      <div style="margin-top:8px">
-        <div style="font-size:10px;color:var(--color-text-muted);margin-bottom:4px">Pin to edges (resize)</div>
-        <div style="display:grid;grid-template-columns:repeat(3,22px);gap:3px;justify-content:start">
-          <span></span>${btn('top', 'T')}<span></span>
-          ${btn('left', 'L')}<span style="width:22px"></span>${btn('right', 'R')}
-          <span></span>${btn('bottom', 'B')}<span></span>
-        </div>
+      <div class="pf-row"><span class="pf-l">Pin</span>
+        <div class="pin-chips">${btn('left', 'L')}${btn('top', 'T')}${btn('right', 'R')}${btn('bottom', 'B')}</div>
       </div>`;
   }
 
@@ -260,11 +252,7 @@ export abstract class PropertiesPanelBase {
     ];
     const tabs = types.map(t => {
       const active = activeType === t.key;
-      return `<button class="fill-type-btn" data-fill-type="${t.key}"
-        style="flex:1;padding:3px 0;font-size:10px;border:1px solid var(--color-border);
-               background:${active ? 'var(--color-accent)' : 'var(--color-bg)'};
-               color:${active ? '#fff' : 'var(--color-text-muted)'};
-               border-radius:3px;cursor:pointer">${t.label}</button>`;
+      return `<button class="fill-type-btn${active ? ' active' : ''}" data-fill-type="${t.key}" aria-pressed="${active}">${t.label}</button>`;
     }).join('');
 
     let body = '';
@@ -285,7 +273,7 @@ export abstract class PropertiesPanelBase {
     return `
       <div style="margin-bottom:6px">
         <div style="font-size:11px;color:var(--color-text-muted);margin-bottom:4px">Fill</div>
-        <div class="fill-type-tabs" style="display:flex;gap:3px;margin-bottom:6px">${tabs}</div>
+        <div class="fill-type-tabs">${tabs}</div>
         ${body}
       </div>`;
   }
@@ -444,18 +432,15 @@ export abstract class PropertiesPanelBase {
     if (layer.content.type === 'plain' || layer.content.type === 'markdown') {
       html += `
         <div>
-          <div style="font-size:11px;color:var(--color-text-muted);margin-bottom:4px">Content</div>
-          <textarea class="prop-input prop-textarea" data-prop="content.value"
-            style="width:100%;min-height:60px;resize:vertical;background:var(--color-bg);
-                   border:1px solid var(--color-border);border-radius:4px;padding:6px;
-                   color:var(--color-text);font-size:12px;font-family:var(--font-mono)"
-          >${layer.content.value}</textarea>
+          <textarea class="prop-input prop-textarea" data-prop="content.value">${layer.content.value}</textarea>
         </div>`;
     }
     if (layer.style) {
       html += this.renderFontPicker('style.font_family', layer.style.font_family ?? '');
-      html += this.renderNumberField('style.font_size', 'Font Size', layer.style.font_size ?? 16, 1, 500, 1);
-      html += this.renderNumberField('style.font_weight', 'Weight', layer.style.font_weight ?? 400, 100, 900, 100);
+      html += `<div class="pf-grid">
+        ${this.renderNumberInput('style.font_size', 'Size', layer.style.font_size ?? 16)}
+        ${this.renderNumberInput('style.font_weight', 'Wt', layer.style.font_weight ?? 400)}
+      </div>`;
       if (layer.style.color) {
         const styleColor = typeof layer.style.color === 'string' ? layer.style.color : '#000000';
         html += this.renderColorField('style.color', 'Color', styleColor);
@@ -498,13 +483,10 @@ export abstract class PropertiesPanelBase {
       ? `<div style="font-size:10px;color:var(--color-text-muted);margin-top:2px">→ ${resolved}</div>`
       : '';
     return `
-      <div style="margin-bottom:6px">
-        <div style="font-size:10px;color:var(--color-text-muted);margin-bottom:3px">Font Family</div>
+      <div class="pf-font">
         <input list="font-datalist" class="prop-input" data-prop="${prop}" value="${current}"
-          placeholder="${resolved ? `${resolved} (theme)` : 'theme default'}"
-          style="width:100%;background:var(--color-bg);border:1px solid var(--color-border);
-                 border-radius:4px;padding:4px 6px;color:var(--color-text);font-size:12px;
-                 font-family:'${preview}',sans-serif">
+          placeholder="${resolved ? `${resolved} (theme)` : 'theme default'}" aria-label="Font family"
+          style="font-family:'${preview}',sans-serif">
         <datalist id="font-datalist">${opts}</datalist>${hint}
       </div>`;
   }
@@ -604,38 +586,36 @@ export abstract class PropertiesPanelBase {
 
   protected renderNumberInput(prop: string, label: string, value: number): string {
     return `
-      <div>
-        <div style="font-size:10px;color:var(--color-text-muted)">${label}</div>
-        <input type="number" class="prop-input" data-prop="${prop}" value="${value}"
-          style="width:100%;background:var(--color-bg);border:1px solid var(--color-border);
-                 border-radius:4px;padding:4px 6px;color:var(--color-text);font-size:12px">
-      </div>`;
+      <label class="pf-box" style="--kw:${Math.max(1, label.length)}" title="${label}"><span class="pf-k">${label}</span>
+        <input type="number" class="prop-input" data-prop="${prop}" value="${value}">
+      </label>`;
   }
 
   protected renderNumberField(prop: string, label: string, value: number, min?: number, max?: number, step?: number): string {
     return `
-      <div>
-        <div style="font-size:11px;color:var(--color-text-muted);margin-bottom:4px">${label}</div>
+      <label class="pf-row"><span class="pf-l">${label}</span>
         <input type="number" class="prop-input" data-prop="${prop}" value="${value}"
-          ${min !== undefined ? `min="${min}"` : ''} ${max !== undefined ? `max="${max}"` : ''} ${step !== undefined ? `step="${step}"` : ''}
-          style="width:100%;background:var(--color-bg);border:1px solid var(--color-border);
-                 border-radius:4px;padding:4px 6px;color:var(--color-text);font-size:12px">
-      </div>`;
+          ${min !== undefined ? `min="${min}"` : ''} ${max !== undefined ? `max="${max}"` : ''} ${step !== undefined ? `step="${step}"` : ''}>
+      </label>`;
+  }
+
+  /** What a colour well shows: the hex itself, a theme token resolved, else a neutral (never a stray brand colour). */
+  protected swatchOf(value: string): string {
+    if (value.startsWith('#')) return value;
+    const theme = this.state.get().theme;
+    if (value.startsWith('$') && theme) {
+      try { const v = resolveToken(value, { theme }); if (v.startsWith('#') || v.startsWith('rgb')) return v; } catch { /* unresolved token */ }
+    }
+    return 'var(--color-surface-3)';
   }
 
   protected renderColorField(prop: string, label: string, value: string): string {
-    const safeVal = value.startsWith('#') ? value : '#6c5ce7';
+    const safeVal = this.swatchOf(value);
     return `
-      <div>
-        <div style="font-size:11px;color:var(--color-text-muted);margin-bottom:4px">${label}</div>
-        <div style="display:flex;align-items:center;gap:6px">
-          <div class="color-well cp-trigger" data-prop="${prop}"
-            style="background:${safeVal};width:28px;height:22px;border-radius:4px;
-                   border:1px solid var(--color-border);cursor:pointer;flex-shrink:0"></div>
-          <input type="text" class="prop-input" data-prop="${prop}" value="${value}"
-            style="flex:1;background:var(--color-bg);border:1px solid var(--color-border);
-                   border-radius:4px;padding:3px 6px;color:var(--color-text);font-size:11px;
-                   font-family:var(--font-mono);outline:none">
+      <div class="pf-row"><span class="pf-l">${label}</span>
+        <div class="pf-box pf-color">
+          <div class="color-well cp-trigger" data-prop="${prop}" style="background:${safeVal}"></div>
+          <input type="text" class="prop-input" data-prop="${prop}" value="${value}">
         </div>
       </div>`;
   }

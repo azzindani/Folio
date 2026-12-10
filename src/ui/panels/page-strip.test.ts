@@ -64,7 +64,7 @@ describe('PageStrip', () => {
     strip.render();
     const el = container.querySelector('.page-strip') as HTMLElement;
     const first = el.children[0] as HTMLElement;
-    expect(first.style.border).toContain('var(--color-primary)');
+    expect(first.style.outline).toContain('var(--color-primary)');
   });
 
   it('clicking thumbnail updates currentPageIndex', () => {
@@ -95,7 +95,7 @@ describe('PageStrip', () => {
     // After state change, second thumbnail should be active
     const el = container.querySelector('.page-strip') as HTMLElement;
     const second = el.children[1] as HTMLElement;
-    expect(second.style.border).toContain('var(--color-primary)');
+    expect(second.style.outline).toContain('var(--color-primary)');
   });
 
   it('no-op when clicking add button without a design', () => {

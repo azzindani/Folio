@@ -96,9 +96,9 @@ export class PageStrip {
     const wrapper = document.createElement('div');
     wrapper.style.cssText = `
       position: relative; flex-shrink: 0; cursor: pointer;
-      border: 2px solid ${active ? 'var(--color-primary)' : 'var(--color-border)'};
-      border-radius: var(--radius-sm);
-      ${active ? 'box-shadow: 0 0 0 2px var(--color-primary);' : ''}
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+      ${active ? 'outline: 2px solid var(--color-primary); outline-offset: 1px;' : ''}
       width: ${THUMB_W}px; height: ${THUMB_H + LABEL_H}px;
       background: var(--color-surface-2);
       display: flex; flex-direction: column; overflow: hidden;
@@ -134,13 +134,13 @@ export class PageStrip {
     // Page label
     const label = document.createElement('div');
     label.style.cssText = `
-      height: ${LABEL_H}px; line-height: ${LABEL_H}px; font-size: 9px; text-align: center;
+      height: ${LABEL_H}px; line-height: ${LABEL_H}px; font-size: 10px; text-align: left;
       color: var(--color-text-muted); white-space: nowrap; overflow: hidden;
-      text-overflow: ellipsis; padding: 0 4px; flex-shrink: 0;
+      text-overflow: ellipsis; padding: 0 6px; flex-shrink: 0;
       background: var(--color-surface);
-      ${active ? 'color: var(--color-primary); font-weight: 600;' : ''}
+      ${active ? 'color: var(--color-text); font-weight: 600;' : ''}
     `;
-    label.textContent = page.label ?? `${index + 1}`;
+    label.textContent = page.label ? `${index + 1}  ${page.label}` : `${index + 1}`;
 
     wrapper.appendChild(svgWrap);
     wrapper.appendChild(label);

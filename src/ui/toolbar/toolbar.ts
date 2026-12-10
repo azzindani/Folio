@@ -9,6 +9,7 @@ import { batchExportDialog } from '../dialogs/batch-export';
 import { exportAsTemplate } from '../../schema/template';
 import { BUILTIN_THEMES } from '../../themes/builtin';
 import { composeTheme } from '../../styles/compose';
+import { chromeIcon } from '../../editor/chrome-icons';
 
 export class ToolbarManager {
   private container: HTMLElement;
@@ -63,13 +64,13 @@ export class ToolbarManager {
       <div class="toolbar-left">
         <span class="toolbar-mark">
           <svg width="18" height="18" viewBox="0 0 18 18" fill="none" style="flex-shrink:0">
-            <rect width="18" height="18" rx="4" fill="var(--color-primary)"/>
-            <path d="M4 4h10v2.5H6.5v2H9v2.5H6.5V14H4V4z" fill="white"/>
+            <rect width="18" height="18" rx="5" fill="var(--color-text)"/>
+            <path d="M5 4h8.5v2.4H7.6v2.1h4.6v2.3H7.6V14H5V4z" fill="var(--color-surface)"/>
           </svg>
-          <strong style="color:var(--color-text);font-size:15px;letter-spacing:-0.02em">Folio</strong>
+          <strong style="color:var(--color-text);font-size:14px;font-weight:600;letter-spacing:-0.01em">Folio</strong>
         </span>
-        <span style="color:var(--color-border);flex-shrink:0">&#x2502;</span>
-        <span class="toolbar-project-name" style="color:var(--color-text-muted);font-size:13px">Untitled</span>
+        <span class="toolbar-slash" aria-hidden="true">/</span>
+        <span class="toolbar-project-name">Untitled</span>
       </div>
 
       <div class="toolbar-center">
@@ -108,20 +109,17 @@ export class ToolbarManager {
       </div>
 
       <div class="toolbar-right">
-        <select class="toolbar-theme-select" title="Design theme"
-          style="background:var(--color-surface-2);border:1px solid var(--color-border);
-                 border-radius:var(--radius-sm);color:var(--color-text);font-size:12px;
-                 padding:3px 6px;cursor:pointer">
+        <select class="toolbar-theme-select" title="Design theme">
           ${Object.entries(BUILTIN_THEMES).map(([id, spec]) =>
             `<option value="${id}">${spec.name ?? id}</option>`
           ).join('')}
         </select>
         <button class="btn btn-sm toolbar-play" data-action="play" hidden
           title="Play (Space)">&#9654;<span>Play</span></button>
-        <button class="btn btn-sm" data-action="undo" title="Undo (Ctrl+Z)">&#8617;</button>
-        <button class="btn btn-sm" data-action="redo" title="Redo (Ctrl+Shift+Z)">&#8618;</button>
+        <button class="btn btn-sm btn-icon" data-action="undo" title="Undo (Ctrl+Z)" aria-label="Undo">${chromeIcon('undo', 15)}</button>
+        <button class="btn btn-sm btn-icon" data-action="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">${chromeIcon('redo', 15)}</button>
         <div class="export-group">
-          <button class="btn btn-primary btn-sm" data-action="export" title="Export">Export &#x25BE;</button>
+          <button class="btn btn-primary btn-sm" data-action="export" title="Export">Export</button>
           <div class="export-menu">
             <button class="export-item" data-format="svg">SVG (vector — unlimited resolution)</button>
             ${EXPORT_SCALE_PRESETS.map(p => `

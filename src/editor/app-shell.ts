@@ -45,7 +45,6 @@ export function shellMarkup(): string {
       <div class="left-panel">
         <div class="mob-sheet-grip" aria-hidden="true"></div>
         <div class="left-panel-view active" data-panel="layers">
-          <div class="tools-panel"></div>
           <div class="layer-panel">
             <div class="panel-header">Layers</div>
           </div>
@@ -88,7 +87,13 @@ export function shellMarkup(): string {
 
       <div class="canvas-section" style="position:relative">
         <div class="tab-bar-container"></div>
-        <div class="viewport-area"></div>
+        <!-- The stage holds the canvas and, floating over its foot, the tool bar
+             (desktop). The left column is the layer tree's alone; the phone
+             reads the same buttons into its Tools sheet. -->
+        <div class="canvas-stage">
+          <div class="viewport-area"></div>
+          <div class="tools-panel" role="toolbar" aria-label="Tools"></div>
+        </div>
         <div class="page-strip-section" id="page-strip-section" style="display:none">
           <div class="page-strip-resize-handle" data-resize="page-strip"></div>
           <div class="page-strip-content"></div>

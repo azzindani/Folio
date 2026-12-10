@@ -63,6 +63,12 @@ const paths: Record<string, string> = {
   snap: '<circle cx="12" cy="12" r="3.2"/><path d="M12 3v3.4M12 17.6V21M3 12h3.4M17.6 12H21"/>',
   page: '<rect x="4.5" y="3.5" width="15" height="17" rx="1.6"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4"/>',
   eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/>',
+  'eye-off': '<path d="M9.9 5.8A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.4 3.2M6.6 7.1C3.9 8.9 2.5 12 2.5 12S6 18.5 12 18.5c1.7 0 3.2-.5 4.5-1.2M3.5 3.5l17 17M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="9.5" rx="1.8"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/>',
+  unlock: '<rect x="5" y="10.5" width="14" height="9.5" rx="1.8"/><path d="M8 10.5V7.8a4 4 0 0 1 7.6-1.7"/>',
+  text: '<path d="M5 6.5V5h14v1.5M12 5v14M9.5 19h5"/>',
+  chart: '<path d="M4 20h16M7 16.5v-5M12 16.5V7M17 16.5v-8"/>',
+  chevron: '<path d="m9 6 6 6-6 6"/>',
   // Align / distribute / flip. Ten actions used to share three Unicode arrows
   // (↔ for BOTH "align left" and "align right"), which is unreadable with a
   // tooltip and worse without one — a phone has no hover at all. The edge the

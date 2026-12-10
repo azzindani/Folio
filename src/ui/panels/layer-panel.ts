@@ -1,5 +1,15 @@
 import { type StateManager, type EditorState } from '../../editor/state';
 import type { Layer, GroupLayer } from '../../schema/types';
+import { chromeIcon } from '../../editor/chrome-icons';
+
+/** Monoline icons for the common types; LAYER_ICONS glyphs cover the rest. */
+const LAYER_SVG: Record<string, string> = {
+  rect: 'square', background: 'square', backdrop: 'square', circle: 'circle', ellipse: 'circle',
+  path: 'pen', polyline: 'pen', polygon: 'hexagon', line: 'line', connector: 'arrow',
+  text: 'text', rich_text: 'text', image: 'image', icon: 'star', group: 'frame', auto_layout: 'frame',
+  chart: 'chart', interactive_chart: 'chart', table: 'table', interactive_table: 'table',
+  code: 'code', embed_code: 'code', script: 'code', video: 'play', component: 'component', component_list: 'component',
+};
 
 const LAYER_ICONS: Record<string, string> = {
   rect: '▭', circle: '◯', ellipse: '⬭', path: '✒', polygon: '⬡',
@@ -99,7 +109,8 @@ export class LayerPanelManager {
     const sel = selected.includes(layer.id);
     const hidden = layer.visible === false;
     const locked = layer.locked === true;
-    const icon = LAYER_ICONS[layer.type] ?? '?';
+    const svg = LAYER_SVG[layer.type];
+    const icon = svg ? chromeIcon(svg, 14) : LAYER_ICONS[layer.type] ?? '?';
     const indent = depth * 16;
 
     return `<div class="layer-row${sel ? ' selected' : ''}${hidden ? ' layer-hidden' : ''}"
@@ -109,18 +120,18 @@ export class LayerPanelManager {
       <button class="layer-collapse-btn${hasChildren ? '' : ' invisible'}"
         data-action="collapse" data-layer-id="${layer.id}"
         aria-label="${collapsed ? 'Expand' : 'Collapse'}" aria-expanded="${!collapsed}">
-        ${hasChildren ? (collapsed ? '▶' : '▼') : ''}
+        ${hasChildren ? chromeIcon('chevron', 12) : ''}
       </button>
-      <span class="layer-icon">${icon}</span>
+      <span class="layer-icon" data-type="${layer.type}">${icon}</span>
       <span class="layer-name" title="${layer.id}">${layer.id}</span>
       <span class="layer-z">${typeof layer.z === 'number' ? layer.z : ''}</span>
       <button class="layer-vis-btn" data-action="toggle-vis" data-layer-id="${layer.id}"
         title="${hidden ? 'Show layer' : 'Hide layer'}" aria-pressed="${hidden}">
-        ${hidden ? '🙈' : '👁'}
+        ${chromeIcon(hidden ? 'eye-off' : 'eye', 14)}
       </button>
       <button class="layer-lock-btn${locked ? ' active' : ''}" data-action="toggle-lock"
         data-layer-id="${layer.id}" title="${locked ? 'Unlock' : 'Lock'}" aria-pressed="${locked}">
-        ${locked ? '🔒' : '🔓'}
+        ${chromeIcon(locked ? 'lock' : 'unlock', 14)}
       </button>
     </div>`;
   }

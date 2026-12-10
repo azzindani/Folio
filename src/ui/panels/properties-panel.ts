@@ -14,7 +14,8 @@ import {
 import { groupSelected, ungroupSelected } from '../../editor/layer-actions';
 import { clipPanel } from './properties-clip';
 import { isClipGesture } from './clip-commit';
-import { sc, altKey, shiftKey } from '../../utils/shortcut';
+import { sc } from '../../utils/shortcut';
+import { chromeIcon } from '../../editor/chrome-icons';
 
 function deepClone<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj)) as T;
@@ -125,15 +126,12 @@ export class PropertiesPanelManager extends PropertiesPanelBase {
     const pageLabel = design.pages?.[currentPageIndex]?.label ?? `Page ${currentPageIndex + 1}`;
     const meta = design.meta;
 
+    // Nothing selected → the design itself is what you are editing: its facts,
+    // no hero icon and no cheat-sheet (shortcuts live in the command palette).
     this.content.innerHTML = `
       <div class="prop-empty">
-        <div class="prop-empty-hero">
-          <div class="prop-empty-icon">&#9881;</div>
-          <div class="prop-empty-title">No selection</div>
-          <div class="prop-empty-hint">Click a layer on the canvas or in the layers panel to edit its properties.</div>
-        </div>
         <div class="prop-section">
-          <div class="prop-section-header">Document</div>
+          <div class="prop-section-header">Design</div>
           <div class="prop-section-body" style="padding:8px">
             <div class="prop-info-row"><span>Name</span><span title="${esc(meta.name)}">${esc(meta.name)}</span></div>
             <div class="prop-info-row"><span>Type</span><span>${esc(meta.type ?? 'design')}</span></div>
@@ -147,17 +145,7 @@ export class PropertiesPanelManager extends PropertiesPanelBase {
             `}
           </div>
         </div>
-        <div class="prop-section">
-          <div class="prop-section-header">Quick tips</div>
-          <div class="prop-section-body" style="padding:8px;color:var(--color-text-muted);font-size:11px;line-height:1.5">
-            <div><kbd>V</kbd> Select &middot; <kbd>R</kbd>/<kbd>C</kbd>/<kbd>T</kbd>/<kbd>L</kbd> Tools</div>
-            <div><kbd>${sc('⌘K')}</kbd> Command palette</div>
-            <div><kbd>${sc('⌘0')}</kbd> Fit canvas &middot; <kbd>${sc('⌘1')}</kbd> 100%</div>
-            <div><kbd>${altKey()}</kbd>+drag handle resizes from center</div>
-            <div><kbd>${altKey()}</kbd>+click cycles stacked layers</div>
-            <div><kbd>${shiftKey()}</kbd>+<kbd>H</kbd>/<kbd>V</kbd> Flip selection</div>
-          </div>
-        </div>
+        <div class="prop-empty-hint">Click a layer to edit it · <kbd>${sc('⌘K')}</kbd> for every command</div>
       </div>`;
     this.bindAccordions();
   }
@@ -200,30 +188,17 @@ export class PropertiesPanelManager extends PropertiesPanelBase {
     // Transform section
     const isLocked = !!(layer as { locked?: boolean }).locked;
     const transform = `
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
+      <div class="pf-grid pf-grid-3">
+        ${this.renderNumberInput('rotation', '∠', layer.rotation ?? 0)}
+        ${this.renderNumberInput('opacity', 'α', layer.opacity ?? 1)}
         ${this.renderNumberInput('z', 'Z', layer.z)}
-        ${this.renderNumberInput('opacity', 'Opacity', layer.opacity ?? 1)}
-        ${this.renderNumberInput('rotation', 'Rotate°', layer.rotation ?? 0)}
       </div>
-      <div style="display:flex;align-items:center;gap:6px;margin-top:6px;flex-wrap:wrap">
-        <button id="pp-lock-btn" title="${isLocked ? 'Unlock layer' : 'Lock layer'}"
-          style="display:flex;align-items:center;gap:4px;padding:4px 8px;border-radius:var(--radius-sm);
-                 border:1px solid var(--color-border);background:${isLocked ? 'var(--color-accent)' : 'transparent'};
-                 color:${isLocked ? '#fff' : 'var(--color-text)'};cursor:pointer;font-size:11px">
-          ${isLocked ? '🔒 Locked' : '🔓 Unlocked'}
+      <div class="pp-toggles">
+        <button id="pp-lock-btn" class="pp-toggle${isLocked ? ' on' : ''}" title="${isLocked ? 'Unlock layer' : 'Lock layer'}" aria-pressed="${isLocked}">
+          ${chromeIcon(isLocked ? 'lock' : 'unlock', 14)}<span>${isLocked ? 'Locked' : 'Lock'}</span>
         </button>
-        <button id="pp-flip-h-btn" title="Flip horizontal"
-          style="padding:4px 8px;border-radius:var(--radius-sm);border:1px solid var(--color-border);
-                 background:${(layer as {flip_h?:boolean}).flip_h ? 'var(--color-accent)' : 'transparent'};
-                 color:${(layer as {flip_h?:boolean}).flip_h ? '#fff' : 'var(--color-text)'};cursor:pointer;font-size:11px">
-          ↔ Flip H
-        </button>
-        <button id="pp-flip-v-btn" title="Flip vertical"
-          style="padding:4px 8px;border-radius:var(--radius-sm);border:1px solid var(--color-border);
-                 background:${(layer as {flip_v?:boolean}).flip_v ? 'var(--color-accent)' : 'transparent'};
-                 color:${(layer as {flip_v?:boolean}).flip_v ? '#fff' : 'var(--color-text)'};cursor:pointer;font-size:11px">
-          ↕ Flip V
-        </button>
+        <button id="pp-flip-h-btn" class="pp-toggle${(layer as {flip_h?:boolean}).flip_h ? ' on' : ''}" title="Flip horizontal">${chromeIcon('flip-h', 14)}<span>Flip H</span></button>
+        <button id="pp-flip-v-btn" class="pp-toggle${(layer as {flip_v?:boolean}).flip_v ? ' on' : ''}" title="Flip vertical">${chromeIcon('flip-v', 14)}<span>Flip V</span></button>
       </div>
       ${this.renderBlendModeField(layer.effects?.blend_mode)}`;
     html += this.section('Transform', transform);
