@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import { exportLibraryGallery, buildLibraryPage, renderCardForDesign } from './library-gallery';
+import { exportLibraryGallery, buildLibraryPage, renderCardForDesign, thumbSpec, THUMB_MOTION_MS } from './library-gallery';
+import type { DesignSpec, Layer } from '../../schema/types';
 import { loadCollections, allCollections } from './library-collections';
 import type { LibraryProject } from './library';
 
@@ -130,6 +131,23 @@ describe('buildLibraryPage (shared live + snapshot renderer)', () => {
     expect(build(false)).not.toContain('window.__libLive=true');  // assignment only when live
   });
 
+  it('one toolbar: type tabs + folder / collection / sort selects; card actions behind ⋯', () => {
+    const html = build(true);
+    expect(html).toContain('<span class="chip on" data-t="">All</span>');
+    for (const id of ['folderf', 'colf', 'sortf', 'foldermenu']) expect(html).toContain(`id="${id}"`);
+    expect(html).not.toContain('class="col-chip');          // no third chip row
+    // The collection picker sits inside the card's ⋯ menu, not on every card face.
+    const card = html.slice(html.indexOf('<div class="card'), html.indexOf('</label>', html.indexOf('<div class="card')));
+    expect(card.indexOf('class="ops pop"')).toBeLessThan(card.indexOf('class="mv"'));
+  });
+
+  it('thumbnails retry a busy server before showing "no preview"', () => {
+    const html = build(true);
+    expect(html).toContain('__thumbRetry(this)');
+    // defined in <head>, so an image failing before the body script runs still retries
+    expect(html.indexOf('window.__thumbRetry=')).toBeLessThan(html.indexOf('<body'));
+  });
+
   it('gridOnly returns just the card markup (for the reconnect resync), no chrome', () => {
     const grid = buildLibraryPage({
       projects, totalProjects: 1, totalDesigns: 2, root: '/p',
@@ -142,3 +160,25 @@ describe('buildLibraryPage (shared live + snapshot renderer)', () => {
     expect(grid).not.toContain('EventSource');
   });
 });
+
+describe('thumbSpec — the still a Library card draws', () => {
+  const spec = (anim: boolean): DesignSpec => ({
+    _protocol: 'design/v1', meta: { id: 't', name: 't', type: 'poster', created: '', modified: '' },
+    document: { width: 400, height: 400, unit: 'px', dpi: 72 },
+    layers: [{ id: 'a', type: 'rect', z: 1, x: 0, y: 0, width: 50, height: 50, fill: { type: 'solid', color: '#000' },
+      ...(anim ? { animation: { keyframes: [{ t: 0, x: 0 }, { t: 5000, x: 200 }], playback: { duration: 5000 } } } : {}) } as unknown as Layer],
+  } as DesignSpec);
+
+  it('a still design renders as is', () => {
+    expect(thumbSpec(spec(false)).layers?.[0]?.x).toBe(0);
+  });
+
+  it('a moving design is posed at THUMB_MOTION_MS, not drawn unposed', () => {
+    // Unposed, a timeline paints every scene on top of each other.
+    const pose = (thumbSpec(spec(true)).layers?.[0] as { _frame_pose?: { dx: number } } | undefined)?._frame_pose;
+    expect(pose?.dx ?? 0).toBeGreaterThan(0);
+    expect(pose?.dx ?? 0).toBeLessThan(200);
+    expect(THUMB_MOTION_MS).toBeLessThan(5000);
+  });
+});
+

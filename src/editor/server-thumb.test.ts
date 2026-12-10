@@ -4,7 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { serveLibraryThumb, type ThumbContext } from './server-thumb';
 import { thumbFileName } from '../mcp/engine/library-gallery';
-import { renderFingerprint } from '../mcp/engine/render-fingerprint';
+import { thumbFingerprint } from '../mcp/engine/library-gallery';
 
 // Extracted from static-server.ts when that file hit the 700-line ceiling.
 // These cover the paths that answer WITHOUT rasterizing — every guard, the
@@ -41,36 +41,47 @@ describe('what it refuses', () => {
     expect((await serveLibraryThumb(get(''), new URL('http://x/?'), ctx())).status).toBe(400);
   });
 
-  it('400 on a traversal attempt, before touching the disk', () => {
+  it('400 on a traversal attempt, before touching the disk', async () => {
     const u = new URL('http://x/__library/thumb?d=../../etc/passwd');
-    expect(serveLibraryThumb(get('d=x'), u, ctx()).status).toBe(400);
+    expect((await serveLibraryThumb(get('d=x'), u, ctx())).status).toBe(400);
   });
 
-  it('400 on an absolute path', () => {
+  it('400 on an absolute path', async () => {
     const u = new URL('http://x/__library/thumb?d=/etc/passwd');
-    expect(serveLibraryThumb(get('d=x'), u, ctx()).status).toBe(400);
+    expect((await serveLibraryThumb(get('d=x'), u, ctx())).status).toBe(400);
   });
 
-  it('404 when the key escapes the projects dir', () => {
+  it('404 when the key escapes the projects dir', async () => {
     const u = new URL('http://x/__library/thumb?d=proj/designs/p.design.yaml');
-    expect(serveLibraryThumb(get('d=x'), u, ctx({ resolveDesign: () => null })).status).toBe(404);
+    expect((await serveLibraryThumb(get('d=x'), u, ctx({ resolveDesign: () => null }))).status).toBe(404);
   });
 
-  it('404 for a design that is not there', () => {
+  it('404 for a design that is not there', async () => {
     const u = new URL('http://x/__library/thumb?d=proj/designs/gone.design.yaml');
-    expect(serveLibraryThumb(get('d=x'), u, ctx()).status).toBe(404);
+    expect((await serveLibraryThumb(get('d=x'), u, ctx())).status).toBe(404);
   });
 
-  it('404 for a directory', () => {
+  it('404 for a directory', async () => {
     const u = new URL('http://x/__library/thumb?d=proj/designs');
-    expect(serveLibraryThumb(get('d=x'), u, ctx()).status).toBe(404);
+    expect((await serveLibraryThumb(get('d=x'), u, ctx())).status).toBe(404);
   });
 
-  it('503 rather than piling up renders when the gate is shut', () => {
+  it('503 only once the wait for a render slot runs out', async () => {
     const u = new URL('http://x/__library/thumb?d=proj/designs/p.design.yaml');
-    const res = serveLibraryThumb(get('d=x'), u, ctx({ heavy: { tryAcquire: () => false, release: () => { /* never taken */ } } }));
+    const res = (await serveLibraryThumb(get('d=x'), u, ctx({ heavy: { tryAcquire: () => false, release: () => { /* never taken */ } } }), 60));
     expect(res.status).toBe(503);
     expect(res.headers.get('Retry-After')).toBe('1');
+  });
+
+  it('a burst queues for the gate instead of failing', async () => {
+    // A Library page asks for every thumbnail at once: 61 of 66 cards came
+    // back 503 and stayed blank when a shut gate meant an instant refusal.
+    let free = 0;
+    const heavy = { tryAcquire: (): boolean => free++ >= 2, release: (): void => { /* counted above */ } };
+    const u = new URL('http://x/__library/thumb?d=proj/designs/p.design.yaml');
+    const res = await serveLibraryThumb(get('d=x'), u, ctx({ heavy }), 5_000);
+    expect(res.status).not.toBe(503);
+    expect(free).toBe(3);
   });
 });
 
@@ -88,28 +99,28 @@ describe('the two-layer cache', () => {
 
   it('serves the cached file without rendering', async () => {
     seedCache();
-    const res = serveLibraryThumb(get('d=x'), u(), ctx());
+    const res = (await serveLibraryThumb(get('d=x'), u(), ctx()));
     expect(res.status).toBe(200);
     expect(res.headers.get('Content-Type')).toBe('image/png');
     expect(await res.text()).toBe('cached-bytes');
     expect(acquired, 'took the render gate despite a cache hit').toBe(0);
   });
 
-  it('the ETag carries BOTH the design mtime and the renderer', () => {
+  it('the ETag carries BOTH the design mtime and the renderer', async () => {
     seedCache();
-    const tag = serveLibraryThumb(get('d=x'), u(), ctx()).headers.get('ETag') ?? '';
+    const tag = (await serveLibraryThumb(get('d=x'), u(), ctx())).headers.get('ETag') ?? '';
     const mtime = Math.floor(fs.statSync(design).mtimeMs);
-    expect(tag).toBe(`"t${mtime}-${renderFingerprint()}"`);
+    expect(tag).toBe(`"t${mtime}-${thumbFingerprint()}"`);
   });
 
-  it('304s the browser copy when that tag still matches', () => {
+  it('304s the browser copy when that tag still matches', async () => {
     seedCache();
-    const tag = serveLibraryThumb(get('d=x'), u(), ctx()).headers.get('ETag') ?? '';
-    const res = serveLibraryThumb(get('d=x', { 'if-none-match': tag }), u(), ctx());
+    const tag = (await serveLibraryThumb(get('d=x'), u(), ctx())).headers.get('ETag') ?? '';
+    const res = (await serveLibraryThumb(get('d=x', { 'if-none-match': tag }), u(), ctx()));
     expect(res.status).toBe(304);
   });
 
-  it('does NOT 304 a tag minted before the renderer was part of it', () => {
+  it('does NOT 304 a tag minted before the renderer was part of it', async () => {
     // The whole point. A browser that visited before this fix holds `"t<mtime>"`
     // — the OLD shape, design mtime only. If that still matched, the browser
     // would be answered 304 and go on showing a pre-fix thumbnail for ever.
@@ -118,15 +129,15 @@ describe('the two-layer cache', () => {
     seedCache();
     const mtime = Math.floor(fs.statSync(design).mtimeMs);
     const legacy = `"t${mtime}"`;
-    expect(serveLibraryThumb(get('d=x', { 'if-none-match': legacy }), u(), ctx()).status).toBe(200);
+    expect((await serveLibraryThumb(get('d=x', { 'if-none-match': legacy }), u(), ctx())).status).toBe(200);
   });
 
-  it('does not serve a cache file older than the design', () => {
+  it('does not serve a cache file older than the design', async () => {
     const p = seedCache();
     const past = (Date.now() - 60_000) / 1000;
     fs.utimesSync(p, past, past);
     // Falls through to a render, which takes the gate.
-    serveLibraryThumb(get('d=x'), u(), ctx());
+    (await serveLibraryThumb(get('d=x'), u(), ctx()));
     expect(acquired).toBe(1);
   });
 });

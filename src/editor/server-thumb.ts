@@ -14,8 +14,7 @@
 // disk nor the copy in the browser.
 import * as fs from 'fs';
 import * as path from 'path';
-import { renderThumb, thumbFileName, pruneStaleThumbs } from '../mcp/engine/library-gallery';
-import { renderFingerprint } from '../mcp/engine/render-fingerprint';
+import { renderThumb, thumbFileName, pruneStaleThumbs, thumbFingerprint } from '../mcp/engine/library-gallery';
 
 export interface ThumbContext {
   /** Root of the projects directory — thumbs cache under <root>/.library/thumbs. */
@@ -32,8 +31,23 @@ export interface ThumbContext {
 const png = (body: Uint8Array<ArrayBuffer>, etag: string): Response =>
   new Response(body, { status: 200, headers: { 'Content-Type': 'image/png', ETag: etag, 'Cache-Control': 'no-cache' } });
 
+/** How long a cache-miss waits for a render slot before answering 503. A
+ *  Library page asks for every card's thumbnail at once; rejecting all but the
+ *  first few left most cards blank. Waiting turns the burst into a queue. */
+export const THUMB_WAIT_MS = 20_000;
+const sleep = (ms: number): Promise<void> => new Promise(r => setTimeout(r, ms));
+
+async function acquireSlot(heavy: ThumbContext['heavy'], waitMs: number): Promise<boolean> {
+  const until = Date.now() + waitMs;
+  for (let delay = 25; ; delay = Math.min(delay * 2, 250)) {
+    if (heavy.tryAcquire()) return true;
+    if (Date.now() >= until) return false;
+    await sleep(delay);
+  }
+}
+
 /** Serve one thumbnail. The caller has already authorised the request. */
-export function serveLibraryThumb(req: Request, url: URL, ctx: ThumbContext): Response {
+export async function serveLibraryThumb(req: Request, url: URL, ctx: ThumbContext, waitMs = THUMB_WAIT_MS): Promise<Response> {
   const d = url.searchParams.get('d') ?? '';
   if (!d || d.includes('..') || path.isAbsolute(d)) return new Response('Bad design key', { status: 400 });
   const abs = ctx.resolveDesign(d);
@@ -43,7 +57,7 @@ export function serveLibraryThumb(req: Request, url: URL, ctx: ThumbContext): Re
   // The renderer goes in the ETag as well as the filename. Without it a browser
   // holding the old tag is answered 304 and goes on showing a pre-fix thumbnail
   // even once the server would render a correct one.
-  const etag = `"t${mtime}-${renderFingerprint()}"`;
+  const etag = `"t${mtime}-${thumbFingerprint()}"`;
   if (req.headers.get('if-none-match') === etag) {
     return new Response(null, { status: 304, headers: { ETag: etag, 'Cache-Control': 'no-cache' } });
   }
@@ -55,9 +69,9 @@ export function serveLibraryThumb(req: Request, url: URL, ctx: ThumbContext): Re
   catch { /* unreadable cache — re-render below */ }
 
   if (!body) {
-    // Cap concurrent renders so a burst of cache-misses can't pile up. Cache
-    // hits above skip the gate.
-    if (!ctx.heavy.tryAcquire()) {
+    // Cap concurrent renders; a burst of cache-misses queues for a slot rather
+    // than failing. Cache hits above skip the gate.
+    if (!(await acquireSlot(ctx.heavy, waitMs))) {
       return new Response('Server busy — retry shortly', { status: 503, headers: { 'Retry-After': '1', 'Cache-Control': 'no-store' } });
     }
     try { body = renderThumb(abs); } finally { ctx.heavy.release(); }
