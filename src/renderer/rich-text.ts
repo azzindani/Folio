@@ -114,12 +114,16 @@ export function drawRichText(
     textEl.setAttribute('font-weight', String(style.font_weight ?? 400));
     textEl.setAttribute('fill', fill);
     textEl.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
+    textEl.setAttribute('style', 'white-space:pre'); // SVG 2 browsers read this, not xml:space
     if (typeof style.letter_spacing === 'number' && style.letter_spacing) textEl.setAttribute('letter-spacing', `${style.letter_spacing}px`);
     for (const seg of line.segments) {
       const span = spans[seg.span];
       if (!span) continue;
-      // Each run starts where the layout measured it, so a marker band and its words cannot drift apart.
-      const tspan = createSVGElement('tspan', { x: box.x + offset + seg.x });
+      // Runs FLOW from the line start; only the line itself is pinned. Pinning every run at
+      // its measured x made words collide wherever the viewer's face ran wider than the
+      // bundled one the layout measures (the editor's web Source Serif 4: "thehardest").
+      // Where the faces match (every export) the flow lands exactly on the measured x.
+      const tspan = createSVGElement('tspan');
       tspan.textContent = seg.text;
       if (span.font_family) tspan.setAttribute('font-family', cssFontFamily(span.font_family));
       // bold:true keeps the "bold" keyword it always wrote; a numeric weight is written as given.

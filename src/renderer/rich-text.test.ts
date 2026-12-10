@@ -69,6 +69,13 @@ describe('drawRichText', () => {
     expect(runs[1]?.getAttribute('font-weight')).toBe('700');
   });
 
+  it('runs flow from the pinned line start, so a wider viewer font cannot collide words', () => {
+    const g = draw([{ text: 'Learn on the ' }, { text: 'hardest', highlight: '#F7D94C' }, { text: ' first' }], style, 2000);
+    expect(g.querySelector('text')?.getAttribute('x')).toBe('10');
+    for (const t of Array.from(g.querySelectorAll('tspan'))) expect(t.getAttribute('x')).toBeNull();
+    expect(g.querySelector('text')?.getAttribute('style')).toContain('white-space:pre');
+  });
+
   it('centre alignment offsets each line by its own slack', () => {
     const g = draw([{ text: 'short' }], { ...style, align: 'center' } as never, 600);
     const x = Number(g.querySelector('text')?.getAttribute('x'));
