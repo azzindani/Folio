@@ -73,6 +73,9 @@ export function dispatchManageDesign(a: Args): ToolResult | Promise<ToolResult> 
     case 'lineage':      return engine.designLineage(a as Parameters<typeof engine.designLineage>[0]);
     case 'restore':      return engine.restoreDesign(a as Parameters<typeof engine.restoreDesign>[0]);
     case 'style_history': return engine.styleHistory(a as Parameters<typeof engine.styleHistory>[0]);
+    case 'measure':      return engine.measureText(a as Parameters<typeof engine.measureText>[0]);
+    case 'duplicate_page': return engine.duplicatePage(a as Parameters<typeof engine.duplicatePage>[0]);
+    case 'master':       return engine.setMaster(a as Parameters<typeof engine.setMaster>[0]);
     default:          return badOp('manage_design', a['op']);
   }
 }

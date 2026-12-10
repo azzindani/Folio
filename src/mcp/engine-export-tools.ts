@@ -6,6 +6,7 @@ import type { ToolResult } from './types';
 
 // Aliased: two export branches below name their own helper `rasterize`.
 import { rasterize as rasterizeSvg } from '../utils/resvg-isolate';
+import { boundsOf, canvasCorners, storedBox } from '../utils/world-geometry';
 import { jsPDF } from 'jspdf';
 import { FAVICON_LINK } from '../utils/favicon';
 import type { ProgressItem } from './types';
@@ -86,29 +87,18 @@ export function loadComponentRegistry(projectDir: string | undefined): Map<strin
 
 export function collectHrefRects(layers: Layer[]): { x: number; y: number; w: number; h: number; href: string }[] {
   const out: { x: number; y: number; w: number; h: number; href: string }[] = [];
-  type Turn = { cx: number; cy: number; rad: number };
-  // A layer's own rotation and every rotated group above it turn the box about
-  // that box's centre. The annotation is the axis-aligned box around the turned
-  // corners — it used to be the unturned box, off the text on a tilted card.
-  const turn = (p: [number, number], t: Turn): [number, number] => {
-    const dx = p[0] - t.cx, dy = p[1] - t.cy, c = Math.cos(t.rad), s = Math.sin(t.rad);
-    return [t.cx + dx * c - dy * s, t.cy + dx * s + dy * c];
-  };
-  const walk = (ls: Layer[], above: Turn[]): void => {
+  // The annotation is the axis-aligned box around the DRAWN corners: the layer's
+  // own rotation and every rotated group above it turn it (utils/world-geometry).
+  // It used to be the stored box, off the text on a tilted card.
+  const walk = (ls: Layer[], above: Layer[]): void => {
     for (const l of ls) {
-      const g = l as { x?: number; y?: number; width?: number; height?: number; rotation?: number; href?: unknown; layers?: Layer[] };
-      const x = g.x ?? 0, y = g.y ?? 0, w = g.width ?? 0, h = g.height ?? 0;
-      const own = g.rotation ? [{ cx: x + w / 2, cy: y + h / 2, rad: (g.rotation * Math.PI) / 180 }] : [];
-      const href = g.href;
-      if (typeof href === 'string' && href.trim() && w > 0 && h > 0) {
-        const chain = [...own, ...[...above].reverse()];
-        const pts = ([[x, y], [x + w, y], [x, y + h], [x + w, y + h]] as [number, number][])
-          .map(p => chain.reduce(turn, p));
-        const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
-        const x0 = Math.min(...xs), y0 = Math.min(...ys);
-        out.push({ x: x0, y: y0, w: Math.max(...xs) - x0, h: Math.max(...ys) - y0, href });
+      const href = (l as { href?: unknown }).href;
+      const box = storedBox(l);
+      if (typeof href === 'string' && href.trim() && box.w > 0 && box.h > 0) {
+        out.push({ ...boundsOf(canvasCorners(box, l, above)), href });
       }
-      if (Array.isArray(g.layers)) walk(g.layers, [...above, ...own]);
+      const kids = (l as { layers?: Layer[] }).layers;
+      if (Array.isArray(kids)) walk(kids, [...above, l]);
     }
   };
   walk(layers, []);

@@ -15,6 +15,8 @@ export { assetSearch } from './engine/asset-search';
 export { iconSearch } from './engine/icon-search';
 export { getDesignSpec, patchDesignSpec, designTokens, designLineage, restoreDesign } from './engine-spec-tools';
 export { styleHistory } from './engine-style-tools';
+export { measureText } from './engine/text-measure-op';
+export { duplicatePage, setMaster } from './engine/page-ops';
 export { customizeReport, customizePresentation, resizeDesign, reflowToCanvas } from './engine-customize-tools';
 export { reframeDesign } from './engine/reframe-op';
 export { assetProcess } from './engine/asset-process-op';

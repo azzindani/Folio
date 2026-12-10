@@ -21,6 +21,7 @@ import { expandShorthandLayers, coerceShorthandLayers, coerceLayerArray, recover
 import type { ShorthandLayer } from './shorthand-parser';
 import { resetPresetFitReports, drainPresetFitReports, stampFixedCanvas } from './preset-fit';
 import { readTask, writeTask, markPageDone, buildNextAction } from './engine/task';
+import { stampMaster } from './engine/page-ops';
 import { honorPosterRatio } from './poster-ratio';
 import type { NextAction } from './types';
 
@@ -666,6 +667,7 @@ export function appendPage(args: {
     spec.meta.generation.last_operation = 'append_page';
   }
   spec.meta.modified = new Date().toISOString().split('T')[0];
+  if (spec.master) stampMaster(spec); // every page: a new page also moves {pages}
   writeYAML(dPath, spec);
   if (replacedAt < 0) progress.push(pOk(`Appended page "${pageId}"`, `total: ${spec.pages.length} page(s)`));
 

@@ -143,30 +143,37 @@ export function numericWeight(v: unknown): number {
  * is matched by the file's stem first ("Roboto-Bold", not "RobotoMono-Bold"),
  * then by name containment for an uploaded file named some other way.
  */
-export function metricsForFamily(family: string, dirs: string[], weight = 400): FontMetrics | null {
-  const key = `${family}::${weight}::${dirs.join('|')}`;
+export function metricsForFamily(family: string, dirs: string[], weight = 400, italic = false): FontMetrics | null {
+  const key = `${family}::${weight}::${italic ? 'i' : 'n'}::${dirs.join('|')}`;
   const hit = CACHE.get(key);
   if (hit !== undefined) return hit;
 
   const want = squash(family);
-  let found: FontMetrics | null = null;
-  for (const dir of dirs) {
-    let names: string[];
-    try { names = fs.readdirSync(dir); } catch { continue; }
-    const fonts = names.filter(n => /\.(ttf|otf)$/i.test(n) && !/italic|oblique/i.test(n));
-    const exact = fonts.filter(n => squash(n.split(/[-[.]/)[0] ?? '') === want);
-    const cands = exact.length ? exact : fonts.filter(n => squash(n).includes(want));
-    for (const n of cands) {
-      try {
-        const m = parseFontMetrics(fs.readFileSync(path.join(dir, n)));
-        if (!m) continue;
-        const gap = Math.abs(m.weight - weight), bestGap = found ? Math.abs(found.weight - weight) : Infinity;
-        // A tie goes heavier, as pdf-font-select and CSS matching above 500 do — never by directory order.
-        if (gap < bestGap || (gap === bestGap && found && m.weight > found.weight)) found = m;
-      } catch { /* unreadable — try the next candidate */ }
+  const SLANT = /italic|oblique/i;
+  // Italic asks for an italic file first, in EVERY dir (the bundle may hold only the
+  // upright face and the shared library the italic); a family with none falls back upright.
+  const search = (slanted: boolean): FontMetrics | null => {
+    let found: FontMetrics | null = null;
+    for (const dir of dirs) {
+      let names: string[];
+      try { names = fs.readdirSync(dir); } catch { continue; }
+      const fonts = names.filter(n => /\.(ttf|otf)$/i.test(n) && SLANT.test(n) === slanted);
+      const exact = fonts.filter(n => squash(n.split(/[-[.]/)[0] ?? '') === want);
+      const cands = exact.length ? exact : fonts.filter(n => squash(n).includes(want));
+      for (const n of cands) {
+        try {
+          const m = parseFontMetrics(fs.readFileSync(path.join(dir, n)));
+          if (!m) continue;
+          const gap = Math.abs(m.weight - weight), bestGap = found ? Math.abs(found.weight - weight) : Infinity;
+          // A tie goes heavier, as pdf-font-select and CSS matching above 500 do — never by directory order.
+          if (gap < bestGap || (gap === bestGap && found && m.weight > found.weight)) found = m;
+        } catch { /* unreadable — try the next candidate */ }
+      }
+      if (found) break;
     }
-    if (found) break;
-  }
+    return found;
+  };
+  const found = (italic ? search(true) : null) ?? search(false);
   CACHE.set(key, found);
   return found;
 }

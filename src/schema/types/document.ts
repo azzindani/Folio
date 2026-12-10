@@ -304,6 +304,13 @@ export interface ReportSpec {
   font_body?: string;
 }
 
+/** Layers every page carries: `below` under the page's own layers, `above` over them; {page}/{pages} filled per page; `skip` hides ids on named pages. */
+export interface PageMaster {
+  below?: Layer[];
+  above?: Layer[];
+  skip?: Record<string, string[]>;
+}
+
 export interface DesignSpec {
   _protocol: 'design/v1';
   _mode?: 'complete' | 'in_progress';
@@ -329,6 +336,8 @@ export interface DesignSpec {
   };
   layers?: Layer[];
   pages?: Page[];
+  /** Shared page furniture, stamped into every page as locked groups master_below / master_above (manage_design op:"master"). */
+  master?: PageMaster;
   /** Named values and formulas ("=…") layer formulas read — phase-3 source rules (scripting/formula-source.ts). */
   names?: Record<string, unknown>;
   report?: ReportSpec;

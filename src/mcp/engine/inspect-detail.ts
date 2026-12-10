@@ -12,6 +12,7 @@
 import type { DesignSpec, Layer, Page } from '../../schema/types';
 import type { ToolResult } from '../types';
 import { errResult, okResult, pOk } from './utils';
+import { boundsOf, canvasCorners, findWithAncestors, roundBox, roundPt, storedBox, totalRotation } from '../../utils/world-geometry';
 
 type Node = Layer & { layers?: Layer[] };
 
@@ -78,9 +79,31 @@ export function inspectLayer(spec: DesignSpec, designPath: string, layerId: stri
   const kids = Array.isArray(hit.layer.layers) ? hit.layer.layers.length : 0;
   return okResult(op, {
     layer_id: layerId, type: hit.layer.type, ...(hit.parent ? { parent: hit.parent } : {}), ...(hit.page_id ? { page_id: hit.page_id } : {}),
-    patch_path: hit.path, layer: layerAsWritten(hit.layer),
+    patch_path: hit.path, layer: layerAsWritten(hit.layer), ...drawnAt(spec, hit),
     progress: [pOk(`Read "${layerId}" as written`, `${hit.layer.type}${kids ? ` · ${kids} child layer(s) listed by id` : ''}`)],
     next_action: { tool: 'patch_design', params: { design_path: designPath, selectors: [{ path: `${hit.path}.<field>`, value: '<new value>' }] }, remaining: -1,
       hint: 'Change one field with patch_design at this path (layers[id=…].<field> reaches it too), or edit_layer {op:"update"} to merge several.' },
   });
+}
+
+/**
+ * Where the layer is DRAWN: a rotated group turns its children about its own
+ * centre, so the stored box of a word on a tilted page is not where it shows.
+ * Only reported when something turns it — otherwise the stored box is the answer.
+ */
+function drawnAt(spec: DesignSpec, hit: LayerHit): Record<string, unknown> {
+  const roots = hit.page_id ? (spec.pages ?? []).find(p => p.id === hit.page_id)?.layers ?? [] : spec.layers ?? [];
+  const found = findWithAncestors(roots as Node[], hit.layer.id);
+  if (!found) return {};
+  const deg = totalRotation(found.layer, found.ancestors);
+  if (!deg) return {};
+  const corners = canvasCorners(storedBox(found.layer), found.layer, found.ancestors);
+  return {
+    drawn: {
+      rotation: Math.round(deg * 100) / 100,
+      box: roundBox(boundsOf(corners)),
+      corners: corners.map(roundPt),
+      note: 'Canvas position after every rotation above this layer (corners: top-left, top-right, bottom-right, bottom-left of its stored box). Aim marks drawn OUTSIDE the rotated group at these; inside it, use the stored coordinates.',
+    },
+  };
 }

@@ -103,6 +103,8 @@ export const PER_OP: Record<string, Record<string, string[]>> = {
     lineage: ['design_path'],
     restore: ['design_path'],
     style_history: ['project_path'],
+    duplicate_page: ['design_path', 'page_id'],
+    master: ['design_path'],
   },
   edit_layer: {
     add: ['design_path', 'layer'],
