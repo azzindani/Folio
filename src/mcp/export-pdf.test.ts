@@ -29,6 +29,21 @@ describe('collectHrefRects (PDF link annotations)', () => {
     ] as unknown as Layer[];
     expect(collectHrefRects(layers)).toEqual([]);
   });
+
+  it('follows a rotated group: the box wraps the turned text, not where it sat unturned', () => {
+    // A 200×20 link at the right end of a 400×400 group turned 90° about (200,200):
+    // the text's centre (300,210) lands at (190,300), standing upright.
+    const layers = [
+      { id: 'g', type: 'group', x: 0, y: 0, width: 400, height: 400, rotation: 90, layers: [
+        { id: 'l', type: 'text', x: 200, y: 200, width: 200, height: 20, href: 'https://turned.test' },
+      ] },
+    ] as unknown as Layer[];
+    const [r] = collectHrefRects(layers);
+    expect(r?.x).toBeCloseTo(180, 6);
+    expect(r?.y).toBeCloseTo(200, 6);
+    expect(r?.w).toBeCloseTo(20, 6);
+    expect(r?.h).toBeCloseTo(200, 6);
+  });
 });
 
 describe('documentDpi (PDF physical page size)', () => {
