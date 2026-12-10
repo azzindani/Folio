@@ -45,8 +45,9 @@ test.afterAll(() => {
   fs.rmSync(OUT, { recursive: true, force: true });
 });
 
-/** Open the editor with NO design — the state the bug lived in — and switch to
- *  the asset manager the way a person does, from the activity bar. */
+/** Open the editor with NO design — the state the bug lived in — and open
+ *  the asset manager the way a person does: the Assets rail (a picker), then
+ *  its Manage button, which opens the manager as a modal window. */
 async function openManager(page: import('@playwright/test').Page): Promise<void> {
   await page.goto(`/?token=${TEST_TOKEN}`, { waitUntil: 'domcontentloaded' });
   await page.click('.act-btn[data-panel="project-assets"]', { force: true });
@@ -57,6 +58,8 @@ async function openManager(page: import('@playwright/test').Page): Promise<void>
     'the asset panel pane is empty — the manager never initialised')
     .not.toBeEmpty({ timeout: 30_000 });
   await page.waitForSelector('.ax-list, .ax-message', { timeout: 30_000 });
+  const manage = page.locator('.ax-compact [data-cmd="full"]');
+  if (await manage.count()) await manage.click();
 }
 
 /**
@@ -97,13 +100,13 @@ test('the asset manager opens, and offers an upload, with no design loaded', asy
   await expect(page.locator('.ax-node.project[data-project="_scratch-assets"]'),
     'the tree lists the project but does not show it').toBeVisible();
 
-  // Docked back in the rail there is no room for a tree, and Places becomes the
-  // only route to another project — the state a phone is always in.
+  // Closed, the rail is the picker: this project / shared, Upload, Manage.
+  // Switching project is the manager's job, one click away.
   await page.click('[data-cmd="full"]');
   await expect(page.locator('.project-assets-content')).not.toHaveClass(/ax-full/);
-  await page.click('[data-cmd="places"]');
-  await expect(page.locator('.ax-node.project[data-project="_scratch-assets"]'),
-    'no way to reach another project when the tree is folded').toBeVisible();
+  await expect(page.locator('.ax-compact .axc-tab'), 'the rail lost its scope tabs').toHaveCount(2);
+  await expect(page.locator('.ax-compact [data-cmd="upload"]')).toBeVisible();
+  await expect(page.locator('.ax-compact [data-cmd="full"]'), 'no way back to the manager').toBeVisible();
 });
 
 test('a file uploaded through the manager is on disk AND paints in an engine export', async ({ page }) => {
@@ -363,7 +366,7 @@ async function clippedVerbs(page: import('@playwright/test').Page): Promise<stri
   return out;
 }
 
-test('the manager opens as a file manager, not as a column', async ({ page }) => {
+test('Manage opens a file manager, not a column', async ({ page }) => {
   // Every other check here either drove the panel full-window on purpose or
   // reached its controls by selector, so all of them passed while what a person
   // actually got was the old panel: docked in the rail at a layer list's width,
@@ -397,13 +400,15 @@ test('the manager opens as a file manager, not as a column', async ({ page }) =>
   await page.keyboard.press('Escape');
   await expect(page.locator('.project-assets-content')).not.toHaveClass(/ax-full/);
 
-  // Docked in the rail is where clipping actually happens — full-window there
-  // is room for all twelve verbs on one line whatever the bar does, so the
-  // check above cannot fail even with the overflow bug back in place. This is
-  // the state the panel used to open in, and the one that hid nine verbs.
-  await expect(page.locator('.ax-cmdbar')).toBeVisible();
-  expect(await clippedVerbs(page),
-    'verbs clipped off the command bar once docked in the rail').toEqual([]);
+  // Docked in the rail the manager's verb bar is not there to clip: the rail
+  // is a picker (tabs, Upload, Manage), and every one of its controls is on
+  // screen inside the rail.
+  await expect(page.locator('.ax-cmdbar')).toHaveCount(0);
+  const rail = await page.locator('.project-assets-content').boundingBox();
+  for (const btn of await page.locator('.axc-head button').all()) {
+    const box = await btn.boundingBox();
+    expect(box && rail && box.x + box.width <= rail.x + rail.width + 1, 'a picker control sits past the rail').toBe(true);
+  }
 });
 
 test('a folder can be deleted from the tree, and the views are on the bar', async ({ page }) => {
