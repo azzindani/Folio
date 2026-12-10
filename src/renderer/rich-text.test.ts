@@ -90,3 +90,48 @@ describe('drawRichText', () => {
     expect(x).toBeGreaterThan(10 + 200);
   });
 });
+
+describe('paragraph craft — hang, tabs, paragraph spacing, marker', () => {
+  const law = { ...style, font_family: 'Source Serif 4', font_size: 21, line_height: 1.5, hang: 30 };
+  const clause = 'a.\tthat the protection of personal data is a human right, especially personal protection, it is necessary to provide a legal basis';
+
+  it('a tab on the first line jumps to the hang; wrapped lines start at the hang', () => {
+    const { lines } = layoutRichText([{ text: clause }], law, 500);
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines[0]?.indent).toBe(0);
+    expect(lines[0]?.segments[1]?.x).toBe(30);
+    expect(lines[0]?.segments[1]?.pin).toBe(true);
+    for (const l of lines.slice(1)) { expect(l.indent).toBe(30); expect(l.width).toBeLessThanOrEqual(470); }
+  });
+
+  it('a new paragraph starts back at the margin, after its gap', () => {
+    const { lines, lineH } = layoutRichText([{ text: 'a.\tone\nb.\ttwo' }], { ...law, paragraph_spacing: 8 }, 500);
+    expect(lines[1]?.indent).toBe(0);
+    expect(lines[1]?.top).toBeCloseTo(lineH + 8, 6);
+  });
+
+  it('keeps authored leading spaces on a first line', () => {
+    const mono = { ...style, font_family: 'IBM Plex Mono' };
+    expect(layoutRichText([{ text: '    A' }], mono).lines[0]?.segments[0]?.text).toBe('    A');
+  });
+
+  it('draws the run after a tab at the tab stop', () => {
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    drawRichText(g, [{ text: 'a.\tthat' }], law, { x: 100, y: 0, width: 500 }, '#000');
+    const runs = g.querySelectorAll('tspan');
+    expect(runs[0]?.getAttribute('x')).toBeNull();
+    expect(runs[1]?.getAttribute('x')).toBe('130');
+  });
+
+  it('highlight_style "marker" draws a multiplied ragged stroke on the lower words, the same every time', () => {
+    const one = (): Element | null => {
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      drawRichText(g, [{ text: 'on ' }, { text: 'law.', highlight: '#F7D94C' }], { ...style, highlight_style: 'marker' } as never, { x: 0, y: 0, width: 900 }, '#000');
+      return g.firstElementChild;
+    };
+    const a = one(), b = one();
+    expect(a?.tagName.toLowerCase()).toBe('path');
+    expect(a?.getAttribute('style')).toContain('multiply');
+    expect(a?.getAttribute('d')).toBe(b?.getAttribute('d'));
+  });
+});

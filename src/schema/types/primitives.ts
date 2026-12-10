@@ -190,6 +190,12 @@ export interface TextStyle {
   stroke?: TextStroke;
   /** Marker/highlighter band painted behind the text. */
   highlight?: string;
+  /** How a highlight is drawn: 'band' (flat rounded box, default) or 'marker' (a ragged highlighter stroke, multiplied). */
+  highlight_style?: 'band' | 'marker';
+  /** Hanging indent in px: wrapped lines of a paragraph start this far in; a tab on its first line jumps there. */
+  hang?: number;
+  /** Extra px after each explicit line break (a gap between paragraphs). */
+  paragraph_spacing?: number;
   /** Curve plain text along an SVG path (single line). `d` is absolute coords;
    *  `side`/`start_offset`/`spacing` tune placement. */
   text_path?: { d: string; side?: 'left' | 'right'; start_offset?: number };

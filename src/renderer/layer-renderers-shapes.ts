@@ -7,6 +7,7 @@ import { applyFill, resolveColorOrGradient, type FillResult } from './fill-rende
 import { applyEffects } from './effects-renderer';
 import { drawRichText } from './rich-text';
 import { cssFontFamily } from './css-font-family';
+import { highlightMark } from './highlight-mark';
 import { emMeasure } from '../utils/font-widths';
 import { LUCIDE_ICONS, resolveIconName } from './lucide-icons';
 import { shapePath } from '../engine/shape-paths';
@@ -274,8 +275,10 @@ export function renderText(layer: TextLayer, svg: SVGSVGElement): SVGElement {
     });
     fo.appendChild(div);
     g.appendChild(fo);
-  } else if (content.type === 'rich') {
-    const spans = content.spans.map(s => ({ ...s, text: transformText(s.text, style.text_transform) }));
+  } else if (content.type === 'rich' || (content.type === 'plain' && (style.hang || style.paragraph_spacing))) {
+    // Plain text asking for paragraph craft (a hanging indent, paragraph gaps) takes the paragraph path too.
+    const runs = content.type === 'rich' ? content.spans : [{ text: content.value }];
+    const spans = runs.map(s => ({ ...s, text: transformText(s.text, style.text_transform) }));
     const fill = style.color ? resolveColorOrGradient(style.color, getOrCreateDefs(svg)) : '#000';
     drawRichText(g, spans, style, {
       x: layer.x ?? 0, y: layer.y ?? 0,
@@ -335,6 +338,10 @@ export function renderText(layer: TextLayer, svg: SVGSVGElement): SVGElement {
             : lines[i].length * cw + (style.letter_spacing ?? 0) * Math.max(0, lines[i].length - 1);
           let rx = textX;
           if (anchor === 'middle') rx = textX - lw / 2; else if (anchor === 'end') rx = textX - lw;
+          if (style.highlight_style === 'marker') {
+            g.appendChild(highlightMark(style.highlight, 'marker', { x: rx, baseline: textY + i * lineH, width: lw, fontSize, seed: `${layer.id}:${i}` }));
+            continue;
+          }
           const pad = fontSize * 0.12;
           g.appendChild(createSVGElement('rect', {
             x: rx - pad, y: textY + i * lineH - fontSize * 0.82,

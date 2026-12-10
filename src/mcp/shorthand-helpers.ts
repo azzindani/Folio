@@ -550,6 +550,12 @@ export function textTypography(sh: ShorthandLayer): Record<string, unknown> {
     out['stroke'] = { color: r['outline_color'], width: typeof r['outline_width'] === 'number' ? r['outline_width'] : 2 };
   }
   if (typeof r['highlight'] === 'string') out['highlight'] = r['highlight'];
+  // Paragraph craft (renderer/rich-text): highlighter look, hanging indent, paragraph gap.
+  const hs = r['highlight_style'] ?? r['marker'];
+  if (hs === 'marker' || hs === 'band') out['highlight_style'] = hs;
+  if (typeof r['hang'] === 'number') out['hang'] = r['hang'];
+  const ps = r['paragraph_spacing'] ?? r['paragraph_gap'];
+  if (typeof ps === 'number') out['paragraph_spacing'] = ps;
   const curve = r['curve'] ?? r['text_path'];
   if (typeof curve === 'string') out['text_path'] = { d: curve };
   else if (curve && typeof curve === 'object') {
