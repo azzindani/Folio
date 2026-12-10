@@ -8,6 +8,7 @@ import type { ImageLayer } from '../schema/types';
 import { extractDominantColors } from '../utils/color-extractor';
 import { importSVGFile, parseSVGString } from '../utils/svg-importer';
 import type { ColorPaletteManager } from '../ui/panels/color-palette';
+import { ASSET_DRAG_TYPE, PLACE_EVENT } from './asset-drop';
 
 const IMAGE_RE = /\.(png|jpg|jpeg|gif|webp)$/i;
 const SVG_RE   = /\.svg$/i;
@@ -134,6 +135,17 @@ export class ImageImportHandler {
   // of a content layer — drop a Canva export/screenshot to build on top of it.
   private async onDrop(e: DragEvent): Promise<void> {
     e.preventDefault();
+    // Tiles dragged from the Assets rail carry asset paths, not files.
+    const assets = e.dataTransfer?.getData(ASSET_DRAG_TYPE);
+    if (assets) {
+      try {
+        const paths = JSON.parse(assets) as unknown;
+        if (Array.isArray(paths) && paths.length) {
+          document.dispatchEvent(new CustomEvent(PLACE_EVENT, { detail: { paths: paths.map(String), clientX: e.clientX, clientY: e.clientY } }));
+        }
+      } catch { /* not ours */ }
+      return;
+    }
     const files = e.dataTransfer?.files;
     if (!files) return;
     for (const file of files) {

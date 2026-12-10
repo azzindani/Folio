@@ -511,7 +511,7 @@ export abstract class EditorAppBase {
     if (project) this.activeProject = project;
     if (!this.assetPanel) {
       const { AssetPanelManager } = await import('../ui/panels/asset-panel');
-      this.assetPanel = new AssetPanelManager(host, this.state);
+      this.assetPanel = new AssetPanelManager(host, this.state, { docked: true });
       // The constructor already boots with no project; only tell it about a
       // specific one when we actually have it, or a design opening right after
       // would make it list twice.

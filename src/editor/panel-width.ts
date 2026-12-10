@@ -15,9 +15,9 @@
 
 /** Views that need more room than the default, and how much they need.
  *
- *  520px is where the manager docks its tree (`is-wide` in the panel's own
- *  CSS); 560 clears that with enough left for the details columns. */
-const NEEDS: Readonly<Record<string, number>> = { 'project-assets': 560 };
+ *  The docked Assets picker wants three tile columns; the manager itself (tree,
+ *  details columns) opens as a modal and needs no rail width. */
+const NEEDS: Readonly<Record<string, number>> = { 'project-assets': 340 };
 
 const VAR = '--left-panel-width';
 

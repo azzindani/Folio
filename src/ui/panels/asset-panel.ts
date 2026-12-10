@@ -22,7 +22,8 @@ import { wireKeys } from './asset-explorer-keys';
 import { Selection, closeMenu, type MenuItem } from './asset-explorer-menu';
 import { wireCells } from './asset-explorer-cells';
 import { openDocEditor } from './asset-explorer-doc';
-import { placeAsset } from './asset-explorer-place';
+import { placeAsset, onCanvasDrop } from './asset-explorer-place';
+import { ASSET_DRAG_TYPE } from '../../editor/asset-drop';
 import { entriesFor, countIn, childPath, type EntrySource } from './asset-explorer-entries';
 import { promptDialog, confirmDialog, renameDialog } from './asset-explorer-dialog';
 import { FullWindow } from './asset-explorer-full';
@@ -61,8 +62,12 @@ export class AssetPanelManager {
 
   private readonly window: FullWindow;
 
-  constructor(container: HTMLElement, state: StateManager | null = null) {
+  /** In the editor's rail: a picker until expanded (asset-explorer-view compactShell). */
+  private readonly docked: boolean;
+
+  constructor(container: HTMLElement, state: StateManager | null = null, opts: { docked?: boolean } = {}) {
     this.container = container;
+    this.docked = opts.docked === true;
     this.state = state;
     this.window = new FullWindow({
       container,
@@ -72,6 +77,8 @@ export class AssetPanelManager {
     });
     this.renderMessage('Loading assets…');
     void this.boot(null, null);
+    // Tiles dragged out of the rail land on the canvas (image-import-handler).
+    if (state) onCanvasDrop(paths => this.rows.filter(r => paths.includes(r.path)), state);
   }
 
   /** Called when a server-backed design opens, and on first use with nulls. */
@@ -176,6 +183,7 @@ export class AssetPanelManager {
       totalProject: this.rows.filter(r => storeOf(r) === 'project').length,
       totalShared: this.rows.filter(r => storeOf(r) === 'library').length,
       full: this.window.active,
+      compact: this.docked && !this.window.active,
       clip: clipSummary(),
       canPaste: Boolean(clip),
       canBack: this.history.length > 0,
@@ -432,7 +440,7 @@ export class AssetPanelManager {
     for (const f of (draggedFolders ? JSON.parse(draggedFolders) as string[] : [])) {
       await this.afterRelocate(f, await moveFolderInto(this.folderCtx(), f, folder));
     }
-    const moved = ev.dataTransfer?.getData('application/x-folio-assets');
+    const moved = ev.dataTransfer?.getData(ASSET_DRAG_TYPE);
     const paths = moved ? JSON.parse(moved) as string[] : [];
     if (!paths.length) { if (draggedFolders) await this.refresh(); return; }
     await this.runBatch(paths.map(p => ({ op: 'move' as const, asset_path: p, folder })), `Moved to ${folder || 'the root'}`);

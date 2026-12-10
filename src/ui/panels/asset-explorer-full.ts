@@ -30,9 +30,10 @@ function closeLayers(container: HTMLElement): boolean {
   return false;
 }
 
-/** Read the remembered preference. Full window unless explicitly restored. */
+/** Read the remembered preference. Docked unless the manager was left open:
+ *  the rail is a picker now, and the window a modal you open to file things. */
 function prefersFull(): boolean {
-  try { return localStorage.getItem(FULL_KEY) !== '0'; } catch { return true; }
+  try { return localStorage.getItem(FULL_KEY) === '1'; } catch { return false; }
 }
 
 function remember(on: boolean): void {

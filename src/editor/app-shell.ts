@@ -23,7 +23,7 @@ export function shellMarkup(): string {
       <div class="activity-bar">
         <button class="act-btn active" data-panel="layers" title="Layers (${sc('⌘⇧L')})">${chromeIcon('layers')}</button>
         <button class="act-btn" data-panel="files" title="Files (${sc('⌘⇧E')})">${chromeIcon('folder')}</button>
-        <button class="act-btn" data-panel="project-assets" title="Project assets">${chromeIcon('image')}</button>
+        <button class="act-btn" data-panel="project-assets" title="Assets">${chromeIcon('image')}</button>
         <button class="act-btn" data-panel="components" title="Components (${sc('⌘⇧K')})">${chromeIcon('component')}</button>
         <button class="act-btn" data-panel="icons" title="Icons (${sc('⌘⇧I')})">${chromeIcon('star')}</button>
         <button class="act-btn" data-panel="find" title="Find &amp; Replace (${sc('⌘H')})">${chromeIcon('search')}</button>
@@ -65,7 +65,7 @@ export function shellMarkup(): string {
         </div>
 
         <div class="left-panel-view" data-panel="project-assets">
-          <div class="panel-header">Project assets</div>
+          <div class="panel-header">Assets</div>
           <div class="project-assets-content" style="flex:1;min-height:0;overflow:hidden"></div>
         </div>
 

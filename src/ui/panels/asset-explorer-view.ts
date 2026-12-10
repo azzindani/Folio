@@ -4,7 +4,7 @@
 // frame — command bar, navigation, tree, status) and `asset-explorer-list.ts`
 // (the file pane, in every view mode). This file holds what both agree on.
 import type { AssetRow, ProjectRow, Scope } from './asset-explorer-io';
-import { commandBar, navRow, tree, status } from './asset-explorer-chrome';
+import { commandBar, compactBar, navRow, tree, status } from './asset-explorer-chrome';
 import { columnHeader, pane } from './asset-explorer-list';
 
 /** A folder or a file, as the pane lists them — folders first, like Explorer. */
@@ -47,6 +47,9 @@ export interface ViewState {
   totalShared: number;
   /** Filling the window rather than the sidebar — the tree needs the room. */
   full: boolean;
+  /** Docked in the editor's rail: a picker (scope, search, tiles), not the
+   *  manager. The manager's tree and verb rows need the full window. */
+  compact?: boolean;
   /** "3 items cut" — shown in the status bar while a clipboard is held. */
   clip: string;
   canPaste: boolean;
@@ -75,6 +78,7 @@ export function entryKey(e: Entry): string {
 
 /** The whole panel. One string so a re-render is a single DOM write. */
 export function shell(s: ViewState, urlOf: (a: AssetRow) => string): string {
+  if (s.compact) return compactShell(s, urlOf);
   return `
     <div class="ax">
       ${navRow(s)}
@@ -89,6 +93,20 @@ export function shell(s: ViewState, urlOf: (a: AssetRow) => string): string {
       ${status(s)}
       <input type="file" multiple class="ax-file" hidden>
       <div class="ax-drop" hidden><div class="ax-drop-in">Drop to upload into <b>${esc(s.folder || (s.scope === 'library' ? 'the shared library' : 'the project root'))}</b></div></div>
+    </div>`;
+}
+
+/** The docked picker: what you need to put an asset on the canvas, nothing
+ *  else. Rename / move / delete stay on right-click; Expand opens the manager. */
+function compactShell(s: ViewState, urlOf: (a: AssetRow) => string): string {
+  const files = s.entries.filter(e => e.type === 'file').length;
+  return `
+    <div class="ax ax-compact">
+      ${compactBar(s)}
+      <div class="ax-main"><div class="ax-files">${pane({ ...s, view: 'medium' }, urlOf)}</div></div>
+      <div class="ax-status"><span>${files ? '<i class="axc-fine">Drag onto the canvas, or double-click to place</i><i class="axc-touch">Double-tap to place</i>' : ''}</span></div>
+      <input type="file" multiple class="ax-file" hidden>
+      <div class="ax-drop" hidden><div class="ax-drop-in">Drop to upload into <b>${esc(s.folder || (s.scope === 'library' ? 'the shared library' : 'this project'))}</b></div></div>
     </div>`;
 }
 

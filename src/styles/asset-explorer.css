@@ -365,10 +365,38 @@
 /* Full-window mode. The sidebar tops out around 600px, which is a column and
    not a file manager — filing a shoot needs the tree AND the columns at once.
    Positioned on the HOST so no DOM moves: the same panel, a bigger frame. */
+/* A modal, not a takeover: inset from the edges, framed, over a scrim (an
+   outline, not a shadow — the chrome stays flat), closed by its Close button
+   or Escape. On a phone it fills the screen. */
 .project-assets-content.ax-full {
-  position: fixed; inset: 0; z-index: 8000;
-  background: var(--color-surface); border-right: none;
+  position: fixed; inset: 28px; z-index: 8000;
+  background: var(--color-surface); border: 1px solid var(--color-border-strong, var(--color-border));
+  border-radius: 12px; overflow: hidden;
+  outline: 100vmax solid rgba(0, 0, 0, 0.55);
 }
+@media (max-width: 767px) {
+  .project-assets-content.ax-full { inset: 0; border-radius: 0; border: 0; }
+}
+.ax-cmd.ax-close { margin-left: 4px; border-color: var(--color-border); }
+
+/* Docked picker (ax-compact): scope tabs + actions, search, folder crumb, tiles. */
+.ax-compact .axc-head { display: flex; align-items: center; gap: 4px; padding: 8px 10px 6px; }
+.axc-tabs { display: inline-flex; padding: 2px; gap: 2px; border-radius: 7px; background: var(--color-surface-2); border: 1px solid var(--color-border); }
+.axc-tab {
+  border: 0; background: transparent; color: var(--color-text-muted); font: inherit; font-size: 12px;
+  padding: 3px 10px; border-radius: 5px; cursor: pointer; white-space: nowrap;
+}
+.axc-tab:hover { color: var(--color-text); }
+.axc-tab.on { background: var(--color-surface-3); color: var(--color-text); }
+.axc-search { padding: 0 10px 8px; }
+.axc-search .ax-search { width: 100%; max-width: none; margin: 0; }
+.axc-crumb { display: flex; align-items: center; gap: 6px; padding: 0 10px 6px; font-size: 12px; color: var(--color-text-muted); min-width: 0; }
+.axc-crumb span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ax-compact .ax-list.medium { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); padding: 4px 10px 10px; }
+.ax-compact .ax-status { font-size: 11px; }
+.ax-compact .ax-status i { font-style: normal; }
+.axc-touch { display: none; }
+@media (hover: none) { .axc-fine { display: none; } .axc-touch { display: inline; } }
 .project-assets-content.ax-full .ax { --ax-cols: 1fr 90px 130px 110px; }
 .project-assets-content.ax-full .ax-list.icons { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .project-assets-content.ax-full .ax-tile-art { height: 104px; }

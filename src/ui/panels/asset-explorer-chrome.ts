@@ -85,8 +85,34 @@ export function commandBar(s: ViewState): string {
         <div class="ax-viewmenu" hidden>${view}</div>
       </div>
       <button class="ax-cmd compact" data-cmd="refresh" title="Refresh">${chromeIcon('refresh', 15)}<span class="ax-cmd-l">Refresh</span></button>
-      <button class="ax-cmd compact" data-cmd="full" title="${s.full ? 'Back to the panel (Esc)' : 'Open full window'}">${chromeIcon(s.full ? 'shrink' : 'expand', 15)}<span class="ax-cmd-l">${s.full ? 'Restore' : 'Expand'}</span></button>
+      <button class="ax-cmd${s.full ? ' ax-close' : ' compact'}" data-cmd="full" title="${s.full ? 'Close (Esc)' : 'Open full window'}">${chromeIcon(s.full ? 'shrink' : 'expand', 15)}<span class="ax-cmd-l">${s.full ? 'Close' : 'Expand'}</span></button>
     </div>`;
+}
+
+/**
+ * The docked picker's head: which store (this project / shared), Upload, the
+ * full manager, search, and — inside a folder — a way back up.
+ *
+ * The scope switch is two buttons rather than the tree: in a 300px rail the
+ * tree was 255 project rows above the files you came for.
+ */
+export function compactBar(s: ViewState): string {
+  const tab = (scope: 'project' | 'library', label: string): string =>
+    `<button class="axc-tab${s.scope === scope ? ' on' : ''}" data-nav="${scope}:" role="tab" aria-selected="${s.scope === scope}"
+      title="${esc(scope === 'project' ? (s.project ?? 'This project') : 'Shared with every project')}">${label}</button>`;
+  const up = s.folder ? s.folder.split('/').slice(0, -1).join('/') : null;
+  const crumb = s.folder
+    ? `<div class="axc-crumb"><button class="ax-navbtn" data-cmd="up" data-nav-up="${s.scope}:${esc(up ?? '')}" title="Up one level">${chromeIcon('arrow-up', 14)}</button><span>${esc(s.folder)}</span></div>`
+    : '';
+  return `
+    <div class="axc-head">
+      <div class="axc-tabs" role="tablist">${tab('project', 'This project')}${tab('library', 'Shared')}</div>
+      <span class="ax-gap"></span>
+      <button class="ax-cmd compact" data-cmd="upload" title="Upload">${chromeIcon('upload', 15)}<span class="ax-cmd-l">Upload</span></button>
+      <button class="ax-cmd compact" data-cmd="full" title="Open the asset manager">${chromeIcon('expand', 15)}<span class="ax-cmd-l">Manage</span></button>
+    </div>
+    <div class="axc-search"><input class="ax-search" type="search" placeholder="Search assets" value="${esc(s.query)}" aria-label="Search assets"></div>
+    ${crumb}`;
 }
 
 /** Back / up / breadcrumb / search — the navigation row above the commands. */

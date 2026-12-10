@@ -6,6 +6,7 @@
 // switcher becomes a mode switch, which is exactly what a file manager is not.
 import type { Entry } from './asset-explorer-view';
 import { openMenu, type MenuItem } from './asset-explorer-menu';
+import { ASSET_DRAG_TYPE } from '../../editor/asset-drop';
 
 export interface CellHost {
   /** Selection key of every visible cell, in display order — shift-click needs it. */
@@ -59,9 +60,9 @@ export function wireCells(container: HTMLElement, entries: Entry[], host: CellHo
 
     el.addEventListener('dragstart', ev => {
       if (!host.isSelected(key)) { host.selectOnly(key); host.repaint(); }
-      ev.dataTransfer?.setData('application/x-folio-assets', JSON.stringify(host.draggedFiles()));
+      ev.dataTransfer?.setData(ASSET_DRAG_TYPE, JSON.stringify(host.draggedFiles()));
       ev.dataTransfer?.setData('application/x-folio-folders', JSON.stringify(host.draggedFolders()));
-      if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move';
+      if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'copyMove'; // move within the explorer, copy onto the canvas
     });
   });
 }
