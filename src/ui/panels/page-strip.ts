@@ -140,7 +140,9 @@ export class PageStrip {
       background: var(--color-surface);
       ${active ? 'color: var(--color-text); font-weight: 600;' : ''}
     `;
-    label.textContent = page.label ? `${index + 1}  ${page.label}` : `${index + 1}`;
+    // A thumbnail too narrow for its name shows its number; the name is the title tooltip.
+    label.textContent = page.label && THUMB_W >= 80 ? `${index + 1}  ${page.label}` : `${index + 1}`;
+    if (THUMB_W < 80) label.style.textAlign = 'center';
 
     wrapper.appendChild(svgWrap);
     wrapper.appendChild(label);
