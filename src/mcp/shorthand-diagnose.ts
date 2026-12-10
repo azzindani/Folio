@@ -85,6 +85,8 @@ export const KNOWN_SHORTHAND_KEYS = new Set<string>([
   ...EFFECT_SHORTHAND_KEYS, 'spans',
   // paragraph craft — renderer/rich-text
   'highlight_style', 'hang', 'paragraph_spacing', 'paragraph_gap',
+  // table (shorthand-table.ts)
+  'rows', 'columns', 'sheet', 'header', 'header_fill', 'header_color', 'grid', 'zebra', 'pad', 'cells',
 ]);
 
 // Flag shorthand keys the expander doesn't recognize (so they aren't silently

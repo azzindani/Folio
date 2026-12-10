@@ -57,3 +57,11 @@ describe('table layer', () => {
     expect(t.cells?.['A1']?.bold).toBe(true);
   });
 });
+
+describe('table shorthand door', () => {
+  it('the key linter knows every table field (none reported as ignored)', async () => {
+    const { diagnoseShorthandKeys } = await import('../mcp/shorthand-parser');
+    const notes = diagnoseShorthandKeys([{ id: 't', type: 'table', pos: [0, 0, 100, 100], rows: [['a']], columns: [1], sheet: true, header: true, header_fill: '#eee', header_color: '#111', grid: '#ccc', zebra: '#fafafa', pad: 8, cells: { A1: { bold: true } } } as never]);
+    expect(notes.join(' ')).not.toContain('unrecognized');
+  });
+});

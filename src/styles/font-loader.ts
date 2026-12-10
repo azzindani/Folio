@@ -82,8 +82,10 @@ function bundledFaces(): Promise<Map<string, BundledFace[]>> {
 function registerBundled(fam: string, faces: BundledFace[]): void {
   for (const f of faces) {
     try {
+      // Added unloaded: the browser fetches a face only when text on the canvas uses it,
+      // so a family with seven weights costs the one or two the design draws.
       const face = new FontFace(fam, `url("/__fonts/${encodeURIComponent(f.file)}")`, { weight: String(f.weight), style: f.style, display: 'swap' });
-      void face.load().then(loaded => { (document as unknown as { fonts: FontFaceSet }).fonts.add(loaded); }).catch(() => { /* this face stays on the fallback */ });
+      (document as unknown as { fonts: FontFaceSet }).fonts.add(face);
     } catch { /* FontFace unavailable — the Google link below never ran, the generic fallback shows */ }
   }
 }
