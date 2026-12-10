@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { Resvg } from '@resvg/resvg-js';
 import { applyEffects } from './effects-renderer';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -158,6 +159,27 @@ describe('applyEffects — grain', () => {
     applyEffects(makeEl(), { grain: 0.5 }, svg);
     expect(svg.querySelector('feTurbulence')).not.toBeNull();
     expect(svg.querySelector('feBlend')).not.toBeNull();
+  });
+
+  it('speckles paper without greying it: the tone holds, the spread grows with k', () => {
+    const stats = (k: number): { mean: number; std: number } => {
+      const svg = makeSvg();
+      svg.setAttribute('xmlns', SVG_NS);
+      svg.setAttribute('width', '200'); svg.setAttribute('height', '200');
+      const el = makeEl();
+      for (const [a, v] of [['width', '200'], ['height', '200'], ['fill', '#EEE9DF']]) el.setAttribute(a ?? '', v ?? '');
+      svg.appendChild(el);
+      applyEffects(el, { grain: k }, svg);
+      const px = new Resvg(new XMLSerializer().serializeToString(svg)).render().pixels;
+      let s = 0, s2 = 0, n = 0;
+      for (let y = 30; y < 170; y++) for (let x = 30; x < 170; x++) { const r = px[(y * 200 + x) * 4] ?? 0; s += r; s2 += r * r; n++; }
+      const mean = s / n;
+      return { mean, std: Math.sqrt(s2 / n - mean * mean) };
+    };
+    const soft = stats(0.3), full = stats(1);
+    expect(238 - stats(0.6).mean).toBeLessThan(10); // was ~100 levels darker
+    expect(soft.std).toBeGreaterThan(2);
+    expect(full.std).toBeGreaterThan(soft.std * 2);
   });
 });
 

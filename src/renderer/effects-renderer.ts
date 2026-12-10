@@ -75,23 +75,27 @@ export function applyEffects(
   }
 
   // 5. Film/paper grain — speckle the styled graphic, clipped to its alpha.
+  // The noise is CENTRED: dark specks where it sits above its mean, light ones
+  // below, so the surface keeps its tone. (The old mask summed all three noise
+  // channels, ~1.5 on average, and darkened the layer by ~75%·k: grain 0.6 on
+  // paper came out mid-grey.) Measured on #EEE9DF: k 0.3 → ±5/255, k 1 → ±17.
   if (effects.grain && effects.grain > 0) {
-    const k = Math.min(1, effects.grain);
-    const turb = createSVGElement('feTurbulence', {
+    const k = Math.min(1, effects.grain).toFixed(3);
+    const half = (Math.min(1, effects.grain) / 2).toFixed(3);
+    prims.push(createSVGElement('feTurbulence', {
       type: 'fractalNoise', baseFrequency: '0.9', numOctaves: '2', stitchTiles: 'stitch', result: 'grainRaw',
-    });
-    prims.push(turb);
-    const a = (0.5 * k).toFixed(3);
-    const gm = createSVGElement('feColorMatrix', {
-      in: 'grainRaw', type: 'matrix',
-      values: `0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 ${a} ${a} ${a} 0 0`, result: 'grainA',
-    });
-    prims.push(gm);
-    const clip = createSVGElement('feComposite', { in: 'grainA', in2: cur, operator: 'in', result: 'grainClip' });
-    prims.push(clip);
-    const blend = createSVGElement('feBlend', { in: cur, in2: 'grainClip', mode: 'multiply', result: `e${++n}` });
-    cur = `e${n}`;
-    prims.push(blend);
+    }));
+    const speck = (rgb: string, alphaRow: string, mode: 'multiply' | 'screen'): void => {
+      const tag = mode === 'multiply' ? 'grainD' : 'grainL';
+      prims.push(createSVGElement('feColorMatrix', {
+        in: 'grainRaw', type: 'matrix', values: `${rgb} ${alphaRow}`, result: `${tag}A`,
+      }));
+      prims.push(createSVGElement('feComposite', { in: `${tag}A`, in2: cur, operator: 'in', result: `${tag}C` }));
+      prims.push(createSVGElement('feBlend', { in: cur, in2: `${tag}C`, mode, result: `e${++n}` }));
+      cur = `e${n}`;
+    };
+    speck('0 0 0 0 0  0 0 0 0 0  0 0 0 0 0', `${k} 0 0 0 -${half}`, 'multiply');
+    speck('0 0 0 0 1  0 0 0 0 1  0 0 0 0 1', `-${k} 0 0 0 ${half}`, 'screen');
   }
 
   // 6. Drop shadows (stacked, cast from the styled graphic).

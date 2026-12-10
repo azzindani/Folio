@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { expandEffects, toShadows, shorthandTextContent } from './shorthand-fields';
 import { expandShorthand } from './shorthand-expand';
+import { diagnoseShorthandKeys } from './shorthand-diagnose';
 
 describe('expandEffects — effects survive the shorthand door', () => {
   it('reads effects.shadows, blend_mode and grain as written', () => {
@@ -61,5 +62,23 @@ describe('shorthandTextContent — spans make rich text', () => {
   it('a text layer built from spans keeps them', () => {
     const layer = expandShorthand({ id: 't', type: 'text', pos: [0, 0, 600, 100], spans: [{ text: 'on ' }, { text: 'law.', italic: true }] } as never) as unknown as { content: unknown };
     expect(layer.content).toEqual({ type: 'rich', spans: [{ text: 'on ' }, { text: 'law.', italic: true }] });
+  });
+});
+
+describe('drop notes — the reply names every field it ignored', () => {
+  it('effects and spans are known fields, so they draw no note', () => {
+    expect(diagnoseShorthandKeys([
+      { id: 's', type: 'rect', pos: [0, 0, 10, 10], effects: { shadows: [] }, blend_mode: 'multiply', grain: 0.2 },
+      { id: 't', type: 'text', pos: [0, 0, 10, 10], spans: [{ text: 'a' }] },
+    ] as never)).toEqual([]);
+  });
+
+  it('a dropped field inside a group is reported with its path', () => {
+    const notes = diagnoseShorthandKeys([
+      { id: 'g', type: 'group', locked: true, layers: [{ id: 'sheet', type: 'rect', pos: [0, 0, 10, 10], glow: 4 }] },
+    ] as never);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toContain('layer "g/sheet"');
+    expect(notes[0]).toContain('[glow]');
   });
 });

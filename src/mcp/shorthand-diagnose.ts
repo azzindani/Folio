@@ -4,6 +4,7 @@ import { resolveIconName } from '../renderer/lucide-icons';
 
 import { ShorthandLayer, Box } from './shorthand-helpers';
 import { keepsItsPlace } from './engine-finalize-time';
+import { EFFECT_SHORTHAND_KEYS } from './shorthand-fields';
 
 export const KNOWN_SHORTHAND_KEYS = new Set<string>([
   // engine-internal markers (set by the engine, not the model — never flagged)
@@ -80,6 +81,8 @@ export const KNOWN_SHORTHAND_KEYS = new Set<string>([
   // aliases (verbose + terse)
   'content', 'font_size', 'fontSize', 'symbol', 'glyph', 'url', 'href', 'link',
   't', 'p', 'f', 'w', 'h', 'col', 'c', 's',
+  // effects (shadows / blend / grain) and rich-text runs — shorthand-fields.ts
+  ...EFFECT_SHORTHAND_KEYS, 'spans',
 ]);
 
 // Flag shorthand keys the expander doesn't recognize (so they aren't silently
@@ -88,11 +91,19 @@ export const KNOWN_SHORTHAND_KEYS = new Set<string>([
 
 export function diagnoseShorthandKeys(raw: ShorthandLayer[]): string[] {
   const notes: string[] = [];
-  raw.forEach((sh, i) => {
+  // Children too: a field dropped inside a (locked) group used to go unreported —
+  // the brand probe lost every shadow and grain that way, with a clean reply.
+  const walk = (list: readonly ShorthandLayer[], path: string): void => list.forEach((sh, i) => {
     if (!sh || typeof sh !== 'object') return;
+    const name = `${path}${sh.id ?? i}`;
     const unknown = Object.keys(sh).filter(k => !KNOWN_SHORTHAND_KEYS.has(k));
-    if (unknown.length) notes.push(`layer "${sh.id ?? i}": unrecognized field(s) [${unknown.join(', ')}] were ignored. Text fields: text, font, size, weight, color, align, line_height (lh), letter_spacing (track). Box fields: pos, type, fill, stroke, radius, opacity, rotation (rotate/angle), icon, src.`);
+    if (unknown.length) notes.push(`layer "${name}": unrecognized field(s) [${unknown.join(', ')}] were ignored. Text fields: text, font, size, weight, color, align, line_height (lh), letter_spacing (track), spans. Box fields: pos, type, fill, stroke, radius, opacity, rotation (rotate/angle), icon, src, effects {shadows, blend_mode, grain}.`);
+    for (const key of ['layers', 'children'] as const) {
+      const kids = (sh as Record<string, unknown>)[key];
+      if (Array.isArray(kids)) walk(kids as ShorthandLayer[], `${name}/`);
+    }
   });
+  walk(raw, '');
   return notes;
 }
 
