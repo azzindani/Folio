@@ -22,7 +22,6 @@ export function shellMarkup(): string {
 
       <div class="activity-bar">
         <button class="act-btn active" data-panel="layers" title="Layers (${sc('⌘⇧L')})">${chromeIcon('layers')}</button>
-        <button class="act-btn" data-panel="files" title="Files (${sc('⌘⇧E')})">${chromeIcon('folder')}</button>
         <button class="act-btn" data-panel="project-assets" title="Assets">${chromeIcon('image')}</button>
         <button class="act-btn" data-panel="components" title="Components (${sc('⌘⇧K')})">${chromeIcon('component')}</button>
         <button class="act-btn" data-panel="icons" title="Icons (${sc('⌘⇧I')})">${chromeIcon('star')}</button>

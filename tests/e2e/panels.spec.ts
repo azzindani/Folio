@@ -155,24 +155,17 @@ test.describe('Panels — layer panel interactions', () => {
   });
 });
 
-test.describe('Panels — file tree', () => {
+test.describe('Panels — File menu (replaced the Files panel)', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
     await page.waitForSelector('.canvas-area', { timeout: 10_000 });
   });
 
-  test('file tree opens via activity button', async ({ page }) => {
-    await page.locator('.act-btn[data-panel="files"]').click();
-    await expect(page.locator('.file-tree')).toBeVisible({ timeout: 3_000 });
-  });
-
-  test('file tree has a save button or new-file UI', async ({ page }) => {
-    await page.locator('.act-btn[data-panel="files"]').click();
-    await page.waitForSelector('.file-tree');
-    const tree = page.locator('.file-tree');
-    // Tree has some content
-    const content = await tree.textContent();
-    expect(content).not.toBeNull();
+  test('the Files activity button is gone; Open and Save are File-menu rows', async ({ page }) => {
+    await expect(page.locator('.act-btn[data-panel="files"]')).toHaveCount(0);
+    await page.locator('.file-menu-btn').click();
+    await expect(page.locator('.file-menu-pop [data-action="open-file"]')).toBeVisible();
+    await expect(page.locator('.file-menu-pop [data-action="save-file"]')).toBeVisible();
   });
 });
 

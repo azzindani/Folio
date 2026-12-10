@@ -14,16 +14,13 @@ import {
 import { groupSelected, ungroupSelected } from '../../editor/layer-actions';
 import { clipPanel } from './properties-clip';
 import { isClipGesture } from './clip-commit';
-import { sc } from '../../utils/shortcut';
 import { chromeIcon } from '../../editor/chrome-icons';
+import { designPanelMarkup, wireDesignPanel } from './properties-design';
 
 function deepClone<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj)) as T;
 }
 
-function esc(s: string): string {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
 
 
 export class PropertiesPanelManager extends PropertiesPanelBase {
@@ -113,41 +110,9 @@ export class PropertiesPanelManager extends PropertiesPanelBase {
   }
 
   private renderEmptyState(): void {
-    const { design, currentPageIndex } = this.state.get();
-    if (!design) {
-      this.content.innerHTML = `<div style="padding:16px;color:var(--color-text-muted);font-size:12px">No design loaded</div>`;
-      return;
-    }
-    const layerCount = this.state.getCurrentLayers().length;
-    const totalLayers = (design.pages ?? [{ layers: design.layers ?? [] }])
-      .reduce((s, p) => s + (p.layers?.length ?? 0), 0);
-    const pageCount = design.pages?.length ?? 1;
-    const { width, height } = design.document;
-    const pageLabel = design.pages?.[currentPageIndex]?.label ?? `Page ${currentPageIndex + 1}`;
-    const meta = design.meta;
-
-    // Nothing selected → the design itself is what you are editing: its facts,
-    // no hero icon and no cheat-sheet (shortcuts live in the command palette).
-    this.content.innerHTML = `
-      <div class="prop-empty">
-        <div class="prop-section">
-          <div class="prop-section-header">Design</div>
-          <div class="prop-section-body" style="padding:8px">
-            <div class="prop-info-row"><span>Name</span><span title="${esc(meta.name)}">${esc(meta.name)}</span></div>
-            <div class="prop-info-row"><span>Type</span><span>${esc(meta.type ?? 'design')}</span></div>
-            <div class="prop-info-row"><span>Size</span><span>${width} × ${height}</span></div>
-            ${pageCount > 1 ? `
-              <div class="prop-info-row"><span>Page</span><span>${esc(String(pageLabel))} <span style="color:var(--color-text-dim)">(${currentPageIndex + 1}/${pageCount})</span></span></div>
-              <div class="prop-info-row"><span>Layers (page)</span><span>${layerCount}</span></div>
-              <div class="prop-info-row"><span>Layers (all)</span><span>${totalLayers}</span></div>
-            ` : `
-              <div class="prop-info-row"><span>Layers</span><span>${layerCount}</span></div>
-            `}
-          </div>
-        </div>
-        <div class="prop-empty-hint">Click a layer to edit it · <kbd>${sc('⌘K')}</kbd> for every command</div>
-      </div>`;
-    this.bindAccordions();
+    // Nothing selected → the design itself is what you are editing (properties-design.ts).
+    this.content.innerHTML = designPanelMarkup(this.state);
+    wireDesignPanel(this.content, this.state);
   }
 
   private renderLayerProperties(layer: Layer): void {

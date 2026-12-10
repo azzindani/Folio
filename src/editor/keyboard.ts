@@ -126,6 +126,11 @@ export class KeyboardManager {
       { key: 'c', action: () => this.state.set('activeTool', 'circle', false), description: 'Circle tool' },
       { key: 't', action: () => this.state.set('activeTool', 'text',   false), description: 'Text tool' },
       { key: 'l', action: () => this.state.set('activeTool', 'line',   false), description: 'Line tool' },
+      // The tool bar's tooltips promise these; they were never bound.
+      { key: 'h', action: () => this.state.set('activeTool', 'hand',   false), description: 'Pan tool' },
+      { key: 'p', action: () => this.state.set('activeTool', 'pen',    false), description: 'Pen tool' },
+      { key: 'f', action: () => this.state.set('activeTool', 'frame',  false), description: 'Frame tool' },
+      { key: 'i', action: () => this.state.set('activeTool', 'eyedropper', false), description: 'Eyedropper' },
     ];
   }
 

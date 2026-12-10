@@ -48,14 +48,15 @@ const ACTIONS: DockAction[] = [
  *  Not the mode switch: it stays home in the toolbar, where its delegated click
  *  handler lives, and the dock's own three buttons fire it. */
 const MORE: string[] = [
-  '[data-action="new-design"]',
-  '[data-action="add-page"]',
-  '.toolbar-catalog-btn',
-  // The static server clones Catalog into a Library button AFTER the app boots
-  // and re-inserts it next to Catalog if it ever goes missing — so once Catalog
-  // lives in this sheet, Library arrives here on its own.
-  '#folio-library-btn',
-  '.toolbar-theme-select',
+  // The File menu's rows (the Folio mark on desktop). Every phone control lives
+  // at the bottom, so the rows themselves move here and the mark's menu goes
+  // quiet. The theme is a Design-panel row (Props).
+  '.file-menu-pop [data-action="new-design"]',
+  '.file-menu-pop [data-action="open-file"]',
+  '.file-menu-pop [data-action="save-file"]',
+  '.file-menu-pop [data-action="add-page"]',
+  '.file-menu-pop [data-action="catalog"]',
+  '.file-menu-pop [data-action="library"]',
 ];
 
 /** Status-bar controls the More sheet adopts, with the label a phone needs. */

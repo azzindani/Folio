@@ -38,9 +38,10 @@ test.describe('Editor — basic load', () => {
     await expect(page.locator('.tools-panel')).toBeVisible();
   });
 
-  test('file tree panel is visible', async ({ page }) => {
-    await page.locator('.act-btn[data-panel="files"]').click();
-    await expect(page.locator('.file-tree')).toBeVisible();
+  test('the Folio mark opens the File menu', async ({ page }) => {
+    await page.locator('.file-menu-btn').click();
+    await expect(page.locator('.file-menu-pop')).toBeVisible();
+    await expect(page.locator('.file-menu-pop [data-action="open-file"]')).toBeVisible();
   });
 
   test('Folio brand name appears in toolbar', async ({ page }) => {
@@ -99,8 +100,8 @@ test.describe('Editor — toolbar', () => {
     await expect(visualBtn).toHaveClass(/active/);
   });
 
-  test('theme selector exists with options', async ({ page }) => {
-    const select = page.locator('.toolbar-theme-select');
+  test('theme selector is a Design-panel row with options', async ({ page }) => {
+    const select = page.locator('.pd-theme');
     await expect(select).toBeVisible();
     const options = await select.locator('option').count();
     expect(options).toBeGreaterThanOrEqual(3);

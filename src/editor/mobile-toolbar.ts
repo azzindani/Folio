@@ -15,13 +15,11 @@
 // had. A marker node per control restores the desktop order exactly.
 import { TABLET_LAYOUT_MQ } from './breakpoints';
 
-/** Controls that move into the sheet, in the order they appear there. */
-const OVERFLOW = [
+/** Controls that move into the sheet, in the order they appear there. New /
+ *  Add page / Catalog / Library live in the File menu under the mark now, and
+ *  the theme is a Design-panel row, so only the mode switch is left. */
+export const OVERFLOW = [
   '.mode-toggle',
-  '[data-action="new-design"]',
-  '[data-action="add-page"]',
-  '.toolbar-catalog-btn',
-  '.toolbar-theme-select',
 ];
 
 interface Moved {
@@ -37,12 +35,12 @@ interface Moved {
  * the desktop layout when the viewport grows (a rotated tablet, a resized
  * window), so the phone path can never strand a control off-screen.
  */
-export function wireMobileToolbarOverflow(container: HTMLElement): void {
+export function wireMobileToolbarOverflow(container: HTMLElement, selectors: readonly string[] = OVERFLOW): void {
   const toolbar = container.querySelector<HTMLElement>('.toolbar');
   if (!toolbar) return;
 
   const moved: Moved[] = [];
-  for (const sel of OVERFLOW) {
+  for (const sel of selectors) {
     const el = toolbar.querySelector<HTMLElement>(sel);
     const home = el?.parentElement;
     if (!el || !home) continue;

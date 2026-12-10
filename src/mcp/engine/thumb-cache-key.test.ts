@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { thumbFileName, pruneStaleThumbs } from './library-gallery';
+import { thumbFileName, pruneStaleThumbs, thumbFingerprint, THUMB_REV } from './library-gallery';
 import { renderFingerprint } from './render-fingerprint';
 
 // A thumbnail is rendered output, and both caches holding one — the gallery
@@ -17,7 +17,9 @@ const design = (root: string, project: string, name: string): string =>
 describe('the thumbnail cache name carries the renderer', () => {
   it('includes the current fingerprint', () => {
     const f = thumbFileName(design('/r', 'proj', 'poster'));
-    expect(f).toBe(`proj__poster_design_yaml.${renderFingerprint()}.png`);
+    expect(f).toBe(`proj__poster_design_yaml.${thumbFingerprint()}.png`);
+    // the renderer AND the thumbnail revision (what thumbSpec draws)
+    expect(thumbFingerprint()).toBe(`${renderFingerprint()}${THUMB_REV}`);
   });
 
   it('a different renderer means a different file — so the cache misses', async () => {
@@ -50,7 +52,7 @@ describe('the thumbnail cache name carries the renderer', () => {
     // fingerprint segment.
     const f = thumbFileName(design('/r', 'proj', 'poster.v2'));
     expect(f.split('.').length).toBe(3);
-    expect(f.endsWith(`.${renderFingerprint()}.png`)).toBe(true);
+    expect(f.endsWith(`.${thumbFingerprint()}.png`)).toBe(true);
   });
 });
 

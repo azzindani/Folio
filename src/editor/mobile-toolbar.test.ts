@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { wireMobileToolbarOverflow } from './mobile-toolbar';
+import { wireMobileToolbarOverflow, OVERFLOW } from './mobile-toolbar';
+
+/** The mechanism is generic over its selector list; these tests drive it with
+ *  the five controls it used to adopt, which exercise every path. */
+const LEGACY = ['.mode-toggle', '[data-action="new-design"]', '[data-action="add-page"]', '.toolbar-catalog-btn', '.toolbar-theme-select'];
 
 /** Stubbed matchMedia we can flip between phone and desktop. */
 function stubMQ(phone: boolean): { set: (v: boolean) => void } {
@@ -39,19 +43,23 @@ const inMenu = (app: HTMLElement): string[] =>
     .map(e => (e as HTMLElement).dataset['action'] ?? e.className);
 
 describe('mobile toolbar overflow', () => {
+  it('by default adopts only the mode switch — the rest moved to the File menu and Design panel', () => {
+    expect(OVERFLOW).toEqual(['.mode-toggle']);
+  });
+
   let app: HTMLElement;
   beforeEach(() => { document.body.innerHTML = ''; app = makeApp(); });
   afterEach(() => vi.unstubAllGlobals());
 
   it('moves the secondary controls into the sheet on a phone', () => {
     stubMQ(true);
-    wireMobileToolbarOverflow(app);
+    wireMobileToolbarOverflow(app, LEGACY);
     expect(inMenu(app)).toEqual(['mode-toggle', 'new-design', 'add-page', 'catalog', 'toolbar-theme-select']);
   });
 
   it('leaves undo, redo and Export in the strip — one row, no wrap', () => {
     stubMQ(true);
-    wireMobileToolbarOverflow(app);
+    wireMobileToolbarOverflow(app, LEGACY);
     const right = app.querySelector('.toolbar-right');
     expect(right?.querySelector('[data-action="undo"]')).not.toBeNull();
     expect(right?.querySelector('[data-action="redo"]')).not.toBeNull();
@@ -64,7 +72,7 @@ describe('mobile toolbar overflow', () => {
 
   it('keeps the menu inside .toolbar so click delegation still reaches it', () => {
     stubMQ(true);
-    wireMobileToolbarOverflow(app);
+    wireMobileToolbarOverflow(app, LEGACY);
     // ToolbarManager listens on .toolbar; a menu outside it would silently
     // break New / Add Page / Catalog.
     expect(app.querySelector('.toolbar > .toolbar-more-menu')).not.toBeNull();
@@ -80,14 +88,14 @@ describe('mobile toolbar overflow', () => {
     const spy = vi.fn();
     app.querySelector('[data-action="catalog"]')?.addEventListener('click', spy);
     stubMQ(true);
-    wireMobileToolbarOverflow(app);
+    wireMobileToolbarOverflow(app, LEGACY);
     app.querySelector<HTMLElement>('.toolbar-more-menu [data-action="catalog"]')?.click();
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
   it('toggles open on ⋯ and closes when something inside is picked', () => {
     stubMQ(true);
-    wireMobileToolbarOverflow(app);
+    wireMobileToolbarOverflow(app, LEGACY);
     const menu = app.querySelector('.toolbar-more-menu');
     app.querySelector<HTMLElement>('.toolbar-more')?.click();
     expect(menu?.classList.contains('open')).toBe(true);
@@ -97,7 +105,7 @@ describe('mobile toolbar overflow', () => {
 
   it('closes on a theme change and on an outside click', () => {
     stubMQ(true);
-    wireMobileToolbarOverflow(app);
+    wireMobileToolbarOverflow(app, LEGACY);
     const menu = app.querySelector('.toolbar-more-menu');
     app.querySelector<HTMLElement>('.toolbar-more')?.click();
     app.querySelector<HTMLElement>('.toolbar-theme-select')?.dispatchEvent(new Event('change', { bubbles: true }));
@@ -110,7 +118,7 @@ describe('mobile toolbar overflow', () => {
 
   it('restores the desktop order exactly when the viewport grows', () => {
     const mq = stubMQ(true);
-    wireMobileToolbarOverflow(app);
+    wireMobileToolbarOverflow(app, LEGACY);
     mq.set(false);
     const centre = [...(app.querySelector('.toolbar-center')?.children ?? [])].map(e => (e as HTMLElement).dataset['action'] ?? e.className);
     expect(centre).toEqual(['new-design', 'add-page', 'catalog', 'mode-toggle']);
@@ -124,7 +132,7 @@ describe('mobile toolbar overflow', () => {
 
   it('sweeps a stray control back out of the sheet when the viewport grows', () => {
     const mq = stubMQ(true);
-    wireMobileToolbarOverflow(app);
+    wireMobileToolbarOverflow(app, LEGACY);
     // The server build inserts a Library button beside Catalog — which by then
     // lives in the sheet, so the newcomer lands there too.
     const lib = document.createElement('button');

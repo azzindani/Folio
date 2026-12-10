@@ -45,7 +45,9 @@ export function collectPanelEntries(container: HTMLElement): PopEntry[] {
 
 /** Every drawing tool, in palette order. */
 export function collectToolEntries(container: HTMLElement): PopEntry[] {
-  return [...container.querySelectorAll<HTMLElement>('.tools-panel .tool-btn')].map(el => ({
+  // Not the bar's shape button: it stands for whichever flyout shape was last
+  // used, and the flyout's own rows already list every shape once.
+  return [...container.querySelectorAll<HTMLElement>('.tools-panel .tool-btn:not(.tool-shape-main)')].map(el => ({
     key: `tool:${el.dataset['tool'] ?? labelOf(el)}`,
     label: labelOf(el),
     icon: el.innerHTML,

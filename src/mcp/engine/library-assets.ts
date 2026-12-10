@@ -42,6 +42,7 @@ export const ASSET_STYLE = `
   --color-text:var(--fg);
   --color-text-muted:var(--mut);
   --color-border:var(--bd);
+  --color-border-strong:var(--bd2);
   --color-primary:var(--acc);
   --color-danger:#e5484d;
   --radius-sm:8px;

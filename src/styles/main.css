@@ -216,7 +216,6 @@ html, body {
 .toolbar .toolbar-right { display: flex; align-items: center; gap: 8px; }
 .toolbar .toolbar-mark { display: flex; align-items: center; gap: 6px; user-select: none; flex-shrink: 0; }
 .toolbar .toolbar-center > .btn,
-.toolbar .toolbar-catalog-btn { display: flex; align-items: center; gap: 5px; }
 .toolbar .toolbar-project-name {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3562,3 +3561,89 @@ html, body { font-size: 13px; }
 .fill-type-btn { flex: 1; height: 24px; border: 0; border-radius: 5px; background: transparent; color: var(--color-text-muted); font: 500 11px var(--font-sans); cursor: pointer; }
 .fill-type-btn:hover { color: var(--color-text); }
 .fill-type-btn.active { background: var(--color-surface); color: var(--color-text); box-shadow: inset 0 0 0 1px var(--color-border-strong); }
+
+/* ── PHASE 5 · File menu + Design panel ──────────────────────────────
+   The Folio mark is the File menu (new, open, save, add page, catalog,
+   library) — it replaced four top-bar buttons and the injected Library pill.
+   The theme picker moved to the Design panel. */
+.file-menu { position: relative; display: flex; flex: none; }
+/* The left cluster clipped its overflow to keep a long project name in one
+   row — which also clipped the File menu. The name clips itself instead. */
+.toolbar .toolbar-left { overflow: visible; }
+.toolbar .toolbar-project-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-menu-chev svg { transform: rotate(90deg); }
+.toolbar .file-menu-btn {
+  display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 6px 0 4px; margin-left: -4px;
+  border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text); cursor: pointer;
+}
+.toolbar .file-menu-btn:hover, .toolbar .file-menu-btn[aria-expanded="true"] { background: var(--color-surface-2); }
+.toolbar-brand { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
+.file-menu-chev { display: inline-flex; color: var(--color-text-muted); }
+.file-menu-pop {
+  position: absolute; left: -4px; top: calc(100% + 6px); z-index: 300; min-width: 240px; padding: 4px;
+  background: var(--color-surface); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md);
+  display: flex; flex-direction: column;
+}
+.file-menu-pop[hidden] { display: none; }
+.fm-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; height: 30px; padding: 0 10px;
+  border: 0; border-radius: 5px; background: transparent; color: var(--color-text);
+  font: 400 12.5px var(--font-sans); text-align: left; cursor: pointer;
+}
+.fm-item svg { color: var(--color-text-muted); flex: none; }
+.fm-item:hover, .fm-item:focus-visible { background: var(--color-surface-2); outline: none; }
+.fm-l { flex: 1; }
+.fm-k { font: 11px var(--font-sans); color: var(--color-text-dim); background: none; border: 0; padding: 0; }
+.fm-sep { height: 1px; margin: 4px 6px; background: var(--color-border); }
+/* Phone: the rows live in the dock's More sheet (mobile-dock.ts), so the
+   mark is just the mark. */
+@media (max-width: 767px) {
+  .file-menu-chev, .file-menu-pop { display: none !important; }
+  .toolbar .file-menu-btn { pointer-events: none; }
+  .fm-k { display: none; }
+}
+.pd-body { padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+.pd-name, .pd-theme, .pd-size {
+  width: 100%; height: 28px; padding: 0 8px; min-width: 0;
+  border: 1px solid transparent; border-radius: var(--radius-sm); background: var(--color-surface-2);
+  color: var(--color-text); font: 400 12px var(--font-sans); text-align: left;
+}
+.pd-name:hover, .pd-theme:hover, .pd-size:hover { border-color: var(--color-border); }
+.pd-name:focus, .pd-theme:focus { border-color: var(--color-primary); outline: none; }
+.pd-size { display: flex; align-items: center; gap: 6px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.pd-theme { cursor: pointer; }
+.pd-val { font-size: 12px; color: var(--color-text); padding: 0 8px; }
+.pd-dim { color: var(--color-text-dim); font-size: 11px; }
+/* File rows adopted by the phone's More sheet: the same bordered tile, two to a
+   row, as everything else there. */
+@media (max-width: 767px) {
+  .dock-more-body .fm-item {
+    flex: 1 1 calc(50% - 4px); height: auto; min-height: 48px; gap: 10px; padding: 0 14px;
+    border: 1px solid var(--color-border); border-radius: var(--radius-md);
+    background: var(--color-surface-2); font-size: 14px; font-weight: 600;
+  }
+}
+
+/* ── PHASE 6 · Tool bar: one Shapes button + flyout ──────────────────
+   The six shape tools fold into the last-used shape and a caret. The flyout
+   rows carry name and key; touch layouts read them as ordinary tools. */
+.tool-group { position: relative; display: flex; align-items: center; }
+.tool-caret {
+  width: 14px; height: 32px; margin-left: -2px; padding: 0; display: flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 6px; background: transparent; color: var(--color-text-muted); cursor: pointer;
+}
+.tool-caret:hover, .tool-caret[aria-expanded="true"] { background: var(--color-surface-2); color: var(--color-text); }
+.tool-caret svg { transform: rotate(-90deg); }
+.tool-flyout {
+  position: absolute; left: -4px; bottom: calc(100% + 10px); z-index: 70; min-width: 180px; padding: 4px;
+  display: flex; flex-direction: column; gap: 1px;
+  background: var(--color-surface); border: 1px solid var(--color-border-strong); border-radius: 10px;
+}
+.tool-flyout[hidden] { display: none; }
+.canvas-stage > .tools-panel .tool-flyout .tool-fly-item {
+  width: 100%; height: 30px; padding: 0 10px; gap: 10px; justify-content: flex-start;
+  border-radius: 6px; font: 400 12.5px var(--font-sans);
+}
+.tool-fly-l { flex: 1; text-align: left; }
+.tool-fly-k { font: 11px var(--font-sans); color: var(--color-text-dim); background: none; border: 0; padding: 0; }
+.tool-fly-item.active .tool-fly-k { color: rgba(255, 255, 255, 0.75); }

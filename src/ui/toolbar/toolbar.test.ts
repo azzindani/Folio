@@ -95,14 +95,23 @@ describe('ToolbarManager', () => {
 
   // ── Toolbar Catalog button (moved out of file-tree) ──────
 
-  it('toolbar has a Catalog button in toolbar-center', () => {
-    const btn = container.querySelector('.toolbar-center [data-action="catalog"]');
-    expect(btn).not.toBeNull();
+  it('the File menu under the mark holds new / open / save / add page / catalog / library', () => {
+    const items = [...container.querySelectorAll<HTMLElement>('.file-menu-pop [data-action]')].map(b => b.dataset['action']);
+    expect(items).toEqual(['new-design', 'open-file', 'save-file', 'add-page', 'catalog', 'library']);
+    // none of them is a top-bar button any more
+    expect(container.querySelector('.toolbar-center [data-action="catalog"]')).toBeNull();
+    expect(container.querySelector('.toolbar-center [data-action="new-design"]')).toBeNull();
   });
 
-  it('Catalog button has accessible label', () => {
-    const btn = container.querySelector('[data-action="catalog"]') as HTMLElement;
-    expect(btn.getAttribute('aria-label')).toBe('Open Folio Catalog');
+  it('the mark opens the File menu; picking an item closes it', () => {
+    const btn = container.querySelector('.file-menu-btn') as HTMLElement;
+    const pop = container.querySelector('.file-menu-pop') as HTMLElement;
+    expect(pop.hidden).toBe(true);
+    btn.click();
+    expect(pop.hidden).toBe(false);
+    expect(btn.getAttribute('aria-expanded')).toBe('true');
+    (container.querySelector('.file-menu-pop [data-action="catalog"]') as HTMLElement).click();
+    expect(pop.hidden).toBe(true);
   });
 
   it('clicking the Catalog button calls app.openCatalog()', () => {
@@ -139,13 +148,8 @@ describe('ToolbarManager', () => {
 
   // ── Theme select ─────────────────────────────────────────
 
-  it('.toolbar-theme-select exists', () => {
-    expect(container.querySelector('.toolbar-theme-select')).not.toBeNull();
-  });
-
-  it('.toolbar-theme-select has at least 3 options', () => {
-    const sel = container.querySelector('.toolbar-theme-select') as HTMLSelectElement;
-    expect(sel.options.length).toBeGreaterThanOrEqual(3);
+  it('the theme picker is not in the top bar (it is a Design-panel row)', () => {
+    expect(container.querySelector('.toolbar-theme-select')).toBeNull();
   });
 
   // ── Export format items ──────────────────────────────────
@@ -343,13 +347,6 @@ describe('ToolbarManager', () => {
   });
 
   // ── Theme select ─────────────────────────────────────────
-
-  it('changing theme select calls app.applyTheme', () => {
-    const sel = container.querySelector('.toolbar-theme-select') as HTMLSelectElement;
-    sel.value = 'light-clean';
-    sel.dispatchEvent(new Event('change'));
-    expect(app.applyTheme).toHaveBeenCalledWith('light-clean');
-  });
 
   it('clicking batch format opens batch export dialog when design is set', async () => {
     const { batchExportDialog } = await import('../../ui/dialogs/batch-export');

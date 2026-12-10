@@ -7,9 +7,17 @@ import { EXPORT_SCALE_PRESETS, defaultScalePreset, getScalePreset } from '../../
 import { showToast } from '../../utils/toast';
 import { batchExportDialog } from '../dialogs/batch-export';
 import { exportAsTemplate } from '../../schema/template';
-import { BUILTIN_THEMES } from '../../themes/builtin';
 import { composeTheme } from '../../styles/compose';
 import { chromeIcon } from '../../editor/chrome-icons';
+import { sc } from '../../utils/shortcut';
+
+const FILE_ACTIONS = new Set(['new-design', 'open-file', 'save-file', 'add-page', 'catalog', 'library']);
+
+/** One File-menu row: icon, label, shortcut. `data-action` routes it through onClick. */
+function menuItem(action: string, icon: string, label: string, keys: string, cls = ''): string {
+  return `<button class="fm-item${cls ? ` ${cls}` : ''}" type="button" role="menuitem" data-action="${action}">`
+    + `${chromeIcon(icon, 14)}<span class="fm-l">${label}</span>${keys ? `<kbd class="fm-k">${keys}</kbd>` : ''}</button>`;
+}
 
 export class ToolbarManager {
   private container: HTMLElement;
@@ -62,44 +70,32 @@ export class ToolbarManager {
   private build(): void {
     this.container.innerHTML = `
       <div class="toolbar-left">
-        <span class="toolbar-mark">
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" style="flex-shrink:0">
-            <rect width="18" height="18" rx="5" fill="var(--color-text)"/>
-            <path d="M5 4h8.5v2.4H7.6v2.1h4.6v2.3H7.6V14H5V4z" fill="var(--color-surface)"/>
-          </svg>
-          <strong style="color:var(--color-text);font-size:14px;font-weight:600;letter-spacing:-0.01em">Folio</strong>
-        </span>
+        <div class="file-menu">
+          <button class="toolbar-mark file-menu-btn" type="button" data-action="file-menu"
+            aria-haspopup="menu" aria-expanded="false" title="Menu">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" style="flex-shrink:0" aria-hidden="true">
+              <rect width="18" height="18" rx="5" fill="var(--color-text)"/>
+              <path d="M5 4h8.5v2.4H7.6v2.1h4.6v2.3H7.6V14H5V4z" fill="var(--color-surface)"/>
+            </svg>
+            <strong class="toolbar-brand">Folio</strong>
+            <span class="file-menu-chev" aria-hidden="true">${chromeIcon('chevron', 12)}</span>
+          </button>
+          <div class="file-menu-pop" role="menu" hidden>
+            ${menuItem('new-design', 'plus', 'New design', sc('⌘⌥N'))}
+            ${menuItem('open-file', 'folder', 'Open file…', sc('⌘O'))}
+            ${menuItem('save-file', 'download', 'Save', sc('⌘S'))}
+            <div class="fm-sep" role="separator"></div>
+            ${menuItem('add-page', 'page', 'Add page', '')}
+            <div class="fm-sep" role="separator"></div>
+            ${menuItem('catalog', 'grid', 'Catalog…', sc('⌘⇧C'))}
+            ${menuItem('library', 'library', 'Design Library', '↗')}
+          </div>
+        </div>
         <span class="toolbar-slash" aria-hidden="true">/</span>
         <span class="toolbar-project-name">Untitled</span>
       </div>
 
       <div class="toolbar-center">
-        <button class="btn btn-sm" data-action="new-design"
-          title="New blank design (Ctrl+Alt+N)" aria-label="New blank design">
-          <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-            <path d="M7 2v10M2 7h10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-          </svg>
-          <span>New</span>
-        </button>
-        <button class="btn btn-sm" data-action="add-page"
-          title="Add a page (turns this into a multi-page design)" aria-label="Add page">
-          <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-            <rect x="2.5" y="1.5" width="7" height="9" rx="0.6" stroke="currentColor" stroke-width="1.1"/>
-            <path d="M10.5 6.5h2M11.5 5.5v2" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>
-          </svg>
-          <span>Add Page</span>
-        </button>
-        <span style="color:var(--color-border);flex-shrink:0">&#x2502;</span>
-        <button class="btn btn-sm toolbar-catalog-btn"
-          data-action="catalog"
-          title="Open Folio Catalog — browse templates, themes, reports (Ctrl+Shift+C)"
-          aria-label="Open Folio Catalog">
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-            <rect x="1" y="2" width="5" height="10" rx="0.5" stroke="currentColor" stroke-width="1.2"/>
-            <rect x="8" y="2" width="5" height="10" rx="0.5" stroke="currentColor" stroke-width="1.2"/>
-          </svg>
-          <span>Catalog</span>
-        </button>
         <div class="mode-toggle">
           <button class="mode-btn active" data-mode="visual">Visual</button>
           <button class="mode-btn" data-mode="payload">Payload</button>
@@ -109,11 +105,6 @@ export class ToolbarManager {
       </div>
 
       <div class="toolbar-right">
-        <select class="toolbar-theme-select" title="Design theme">
-          ${Object.entries(BUILTIN_THEMES).map(([id, spec]) =>
-            `<option value="${id}">${spec.name ?? id}</option>`
-          ).join('')}
-        </select>
         <button class="btn btn-sm toolbar-play" data-action="play" hidden
           title="Play (Space)">&#9654;<span>Play</span></button>
         <button class="btn btn-sm btn-icon" data-action="undo" title="Undo (Ctrl+Z)" aria-label="Undo">${chromeIcon('undo', 15)}</button>
@@ -141,18 +132,13 @@ export class ToolbarManager {
 
     this.container.addEventListener('click', this.onClick.bind(this));
 
-    // Theme selector
-    const themeSelect = this.container.querySelector('.toolbar-theme-select') as HTMLSelectElement;
-    themeSelect.addEventListener('change', () => {
-      this.app.applyTheme(themeSelect.value);
-    });
-
-    // Close export menu on outside click
+    // Close the export and file menus on an outside click or Escape.
     document.addEventListener('click', (e) => {
-      if (!(e.target as HTMLElement).closest('.export-group')) {
-        this.closeExportMenu();
-      }
+      const t = e.target as HTMLElement;
+      if (!t.closest('.export-group')) this.closeExportMenu();
+      if (!t.closest('.file-menu')) this.toggleFileMenu(false);
     });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.toggleFileMenu(false); });
   }
 
   private onClick(e: MouseEvent): void {
@@ -168,9 +154,14 @@ export class ToolbarManager {
     if (action === 'play') { this.play(); return; }
     if (action === 'undo') { this.state.undo(); return; }
     if (action === 'redo') { this.state.redo(); return; }
+    if (action === 'file-menu') { e.stopPropagation(); this.toggleFileMenu(); return; }
+    if (action && FILE_ACTIONS.has(action)) this.toggleFileMenu(false);
     if (action === 'catalog') { this.app.openCatalog(); return; }
     if (action === 'new-design') { this.app.newDesignDialog(); return; }
     if (action === 'add-page') { this.state.addPage(); return; }
+    if (action === 'open-file') { void this.app.fileTree?.triggerOpen(); return; }
+    if (action === 'save-file') { this.app.fileTree?.triggerSave(); return; }
+    if (action === 'library') { window.open('/library', '_blank', 'noopener'); return; }
 
     if (action === 'export') {
       e.stopPropagation();
@@ -232,6 +223,17 @@ export class ToolbarManager {
   // dropdown (it was clipped by the wrapped toolbar) and become a bottom sheet.
   private toggleExportMenu(): void {
     this.container.querySelector('.export-menu')?.classList.toggle('open');
+  }
+
+  /** The File menu under the Folio mark: everything that makes, opens or
+   *  saves a design, which used to be four separate top-bar buttons. */
+  private toggleFileMenu(open?: boolean): void {
+    const pop = this.container.querySelector<HTMLElement>('.file-menu-pop');
+    const btn = this.container.querySelector<HTMLElement>('.file-menu-btn');
+    if (!pop || !btn) return;
+    const next = open ?? pop.hidden;
+    pop.hidden = !next;
+    btn.setAttribute('aria-expanded', String(next));
   }
 
   private closeExportMenu(): void {

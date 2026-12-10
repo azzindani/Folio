@@ -10,18 +10,21 @@ function shell(): HTMLElement {
   app.id = 'app';
   app.innerHTML = `
     <div class="toolbar">
+      <div class="toolbar-left"><div class="file-menu"><button class="file-menu-btn" data-action="file-menu">Folio</button>
+        <div class="file-menu-pop" hidden>
+          <button class="fm-item" data-action="new-design">New design</button>
+          <button class="fm-item" data-action="add-page">Add page</button>
+          <button class="fm-item toolbar-catalog-btn" data-action="catalog">Catalog…</button>
+          <button class="fm-item" data-action="library">Design Library</button>
+        </div></div></div>
       <div class="toolbar-center">
         <div class="mode-toggle">
           <button class="mode-btn active" data-mode="visual">Visual</button>
           <button class="mode-btn" data-mode="payload">Payload</button>
           <button class="mode-btn" data-mode="preview">Preview</button>
         </div>
-        <button data-action="new-design"><span>New</span></button>
-        <button data-action="add-page"><span>Add Page</span></button>
-        <button class="toolbar-catalog-btn"><span>Catalog</span></button>
       </div>
       <div class="toolbar-right">
-        <select class="toolbar-theme-select"><option>Dark</option></select>
         <button class="btn toolbar-play" data-action="play" hidden>&#9654;<span>Play</span></button>
         <button data-action="undo">undo</button>
         <button data-action="redo">redo</button>
@@ -153,7 +156,7 @@ describe('mobile dock', () => {
     expect(targets).toEqual(['export-group']);
   });
 
-  it('moves the secondary controls into the More sheet, nodes and all', () => {
+  it('moves the File-menu rows into the More sheet, nodes and all', () => {
     const app = shell();
     const add = app.querySelector('[data-action="add-page"]');
     wireMobileDock(app);
@@ -191,7 +194,7 @@ describe('mobile dock', () => {
     fakeMedia(false);
     const app = shell();
     wireMobileDock(app);
-    expect(app.querySelector('.toolbar-center > [data-action="new-design"]')).toBeTruthy();
+    expect(app.querySelector('.file-menu-pop > [data-action="new-design"]')).toBeTruthy();
     expect(app.querySelector('.dock-more-body')?.children.length).toBe(0);
   });
 
