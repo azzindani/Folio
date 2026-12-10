@@ -31,6 +31,7 @@ const MAX_BROADCAST_BYTES = Number(process.env['FOLIO_MAX_BROADCAST_BYTES'] ?? 1
 import type { MCPRequest, MCPResponse, ToolResult, ToolDefinition, ContextField } from './types';
 import { withOpScope } from './design-lineage';
 import { openEventStream, targetDesign, mtimeOf } from './editor-stream';
+import { bundleFreshness } from './engine/bundle-stamp';
 
 type Handler = (args: Record<string, unknown>) => ToolResult | Promise<ToolResult>;
 
@@ -247,6 +248,7 @@ async function router(req: http.IncomingMessage, res: http.ServerResponse): Prom
       update_available: upd.update_available,
       tiers: ['1', '2', '3'],
       auth: loadTokens().mode,
+      editor_bundle: bundleFreshness(),
     });
     return;
   }

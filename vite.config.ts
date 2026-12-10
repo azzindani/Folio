@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import { resolve } from 'path';
 import * as fs from 'fs';
+import { createHash } from 'crypto';
 import { generateCatalogIndex } from './scripts/gen-catalog-index.mjs';
 import { generatePaletteIndex } from './scripts/gen-palette-index.mjs';
 import { generateTypePackIndex } from './scripts/gen-type-pack-index.mjs';
@@ -204,6 +205,33 @@ function folioFontsPlugin(): Plugin {
   };
 }
 
+/**
+ * dist/assets/build-stamp.json — every src file in the bundle with a content
+ * hash, so the server can tell when the editor runs older code than the export
+ * (src/mcp/engine/bundle-stamp.ts reads it; /health and open_in_editor report).
+ * Same hash as fileHash there: sha256, first 12 hex.
+ */
+function folioBuildStampPlugin(): Plugin {
+  const SRC = resolve(__dirname, 'src');
+  return {
+    name: 'folio-build-stamp',
+    generateBundle(_opts, bundle) {
+      const files: Record<string, string> = {};
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type !== 'chunk') continue;
+        for (const id of Object.keys(chunk.modules)) {
+          const file = id.split('?')[0] ?? '';
+          if (!file.startsWith(SRC) || !fs.existsSync(file)) continue;
+          const rel = file.slice(__dirname.length + 1).split('\\').join('/');
+          files[rel] = createHash('sha256').update(fs.readFileSync(file)).digest('hex').slice(0, 12);
+        }
+      }
+      const sorted = Object.fromEntries(Object.entries(files).sort(([a], [b]) => a.localeCompare(b)));
+      this.emitFile({ type: 'asset', fileName: 'assets/build-stamp.json', source: JSON.stringify({ built: new Date().toISOString(), files: sorted }) });
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => ({
   resolve: {
     alias: {
@@ -220,6 +248,7 @@ export default defineConfig(({ mode }) => ({
     folioTypePackIndexPlugin(),
     folioEffectsPackIndexPlugin(),
     folioFontsPlugin(),
+    folioBuildStampPlugin(),
   ],
   build: {
     target: 'es2022',

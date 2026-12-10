@@ -5,7 +5,8 @@ import type { ToolResult } from './types';
 
 import type { ProgressItem } from './types';
 
-import { resolveDesignPath, snapshot, readYAML, writeYAML, errResult, okResult, pOk, buildContext, buildHandover } from './engine/utils';
+import { resolveDesignPath, snapshot, readYAML, writeYAML, errResult, okResult, pOk, pWarn, buildContext, buildHandover } from './engine/utils';
+import { bundleFreshness } from './engine/bundle-stamp';
 
 import { buildEditorLink } from './engine/editor-link';
 
@@ -402,6 +403,8 @@ export function openInEditor(args: {
   // design returns the SAME short link (not a "new link for the same design").
   const share = link.short_url ?? link.open_url;
   progress.push(pOk('Editor link', share));
+  const bundle = bundleFreshness();
+  if (bundle.fresh === false) progress.push(pWarn('Editor bundle is stale', `${bundle.note ?? ''} Changed: ${(bundle.stale_files ?? []).slice(0, 5).join(', ')}`));
 
   const context = buildContext(op, `Editor link generated`,
     dPath ? [{ type: 'design', path: dPath, role: 'opened' }] : []);
