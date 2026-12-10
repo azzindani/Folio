@@ -40,7 +40,9 @@ function tokenize(spans: readonly RichTextSpan[], style: TextStyle): Token[] {
       if (!part) continue;
       if (part === '\n') { out.push({ text: '', span: i, space: false, width: 0, br: true }); continue; }
       const space = /^[ \t]+$/.test(part);
-      const text = space ? ' ' : part;
+      // A run of spaces is kept as authored (the element is xml:space="preserve"):
+      // a prop lines its columns up with them, and collapsing to one ran them together.
+      const text = space ? part.replace(/\t/g, '    ') : part;
       out.push({ text, span: i, space, width: measure(text, span, style), br: false });
     }
   });

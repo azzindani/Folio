@@ -34,6 +34,14 @@ describe('layoutRichText', () => {
     const wrapped = layoutRichText([{ text: 'aaaa bbbb cccc' }], { ...style, font_family: 'IBM Plex Mono' }, 150);
     for (const l of wrapped.lines) expect(l.segments.map(s => s.text).join('')).not.toMatch(/ $/);
   });
+
+  it('keeps a run of spaces as authored, so hand-aligned columns stay apart', () => {
+    const mono = { ...style, font_family: 'IBM Plex Mono' };
+    const [one] = layoutRichText([{ text: 'Month    Region' }], mono).lines;
+    expect(one?.segments[0]?.text).toBe('Month    Region');
+    const single = layoutRichText([{ text: 'Month Region' }], mono).lines[0]?.width ?? 0;
+    expect((one?.width ?? 0) - single).toBeGreaterThan(30 * 0.5 * 2.5);
+  });
 });
 
 describe('drawRichText', () => {
