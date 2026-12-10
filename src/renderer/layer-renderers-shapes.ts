@@ -5,6 +5,8 @@ import { resolveAssetUrl } from './render-context';
 
 import { applyFill, resolveColorOrGradient, type FillResult } from './fill-renderer';
 import { applyEffects } from './effects-renderer';
+import { drawRichText } from './rich-text';
+import { emMeasure } from '../utils/font-widths';
 import { LUCIDE_ICONS, resolveIconName } from './lucide-icons';
 import { shapePath } from '../engine/shape-paths';
 
@@ -272,26 +274,13 @@ export function renderText(layer: TextLayer, svg: SVGSVGElement): SVGElement {
     fo.appendChild(div);
     g.appendChild(fo);
   } else if (content.type === 'rich') {
-    const textEl = createSVGElement('text', {
-      x: layer.x ?? 0,
-      y: (layer.y ?? 0) + (style.font_size ?? 16),
-    });
-    textEl.setAttribute('font-family', style.font_family ?? 'Inter, sans-serif');
-    textEl.setAttribute('font-size', String(style.font_size ?? 16));
-    if (style.font_weight) textEl.setAttribute('font-weight', String(style.font_weight));
-    applyTypography(textEl, style);
-
-    for (const span of content.spans) {
-      const tspan = createSVGElement('tspan');
-      tspan.textContent = transformText(span.text, style.text_transform);
-      if (span.bold) tspan.setAttribute('font-weight', 'bold');
-      if (span.italic) tspan.setAttribute('font-style', 'italic');
-      if (span.color) tspan.setAttribute('fill', span.color);
-      if (span.size) tspan.setAttribute('font-size', String(span.size));
-      textEl.appendChild(tspan);
-    }
-
-    g.appendChild(textEl);
+    const spans = content.spans.map(s => ({ ...s, text: transformText(s.text, style.text_transform) }));
+    const fill = style.color ? resolveColorOrGradient(style.color, getOrCreateDefs(svg)) : '#000';
+    drawRichText(g, spans, style, {
+      x: layer.x ?? 0, y: layer.y ?? 0,
+      width: typeof layer.width === 'number' ? layer.width : undefined,
+    }, fill);
+    for (const t of Array.from(g.querySelectorAll('text'))) applyTypography(t as unknown as SVGElement, style);
   } else {
     // Plain text
     const fontSize = style.font_size ?? 16;
@@ -331,14 +320,18 @@ export function renderText(layer: TextLayer, svg: SVGSVGElement): SVGElement {
       // measurement of this drawing (frame-geometry's pivot box) cannot drift.
       const { lines, textX, textY } = plainTextLayout(content.value, style, layer);
 
-      // Marker/highlight band behind the text (estimated width — matches wrap heuristic).
+      // Marker/highlight band behind the text. A bundled face is measured by its
+      // real advances (utils/font-widths): the flat 0.54 em guess drew the band
+      // half again as wide as a condensed serif like Instrument Serif.
       if (style.highlight) {
         // Monospace glyphs are wider than the 0.54em sans average; widen so the
         // band covers every char (an undersized chip clips the last letter).
         const mono = /mono|courier|consol/i.test(style.font_family ?? '');
         const cw = fontSize * (mono ? 0.62 : 0.54);
+        const emOf = emMeasure(style.font_family, style.font_weight, fontSize, style.letter_spacing ?? 0);
         for (let i = 0; i < lines.length; i++) {
-          const lw = lines[i].length * cw + (style.letter_spacing ?? 0) * Math.max(0, lines[i].length - 1);
+          const lw = emOf ? emOf(lines[i]) * fontSize
+            : lines[i].length * cw + (style.letter_spacing ?? 0) * Math.max(0, lines[i].length - 1);
           let rx = textX;
           if (anchor === 'middle') rx = textX - lw / 2; else if (anchor === 'end') rx = textX - lw;
           const pad = fontSize * 0.12;

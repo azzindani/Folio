@@ -1,5 +1,5 @@
 // Folio shorthand parser — shorthand expansion, coercion & normalization. Split from shorthand-parser.ts; verbatim bodies.
-import type { Layer, TextContent, TextStyle } from '../schema/types';
+import type { Layer, TextStyle } from '../schema/types';
 
 import { shapePath, type ShapeName, type ShapeBox } from '../engine/shape-paths';
 
@@ -15,6 +15,7 @@ import { buildNewsletter } from './shorthand-presets-news';
 import { buildColumns } from './shorthand-presets-columns';
 import { motifLayers } from './shorthand-background';
 import { passThroughUnknown, applyFlowGrid } from './shorthand-passthrough';
+import { expandEffects, shorthandTextContent } from './shorthand-fields';
 import { fitPresetToBox, isFittablePreset } from './preset-fit';
 import { attachAuthoredSpec } from './design-spec';
 import { coerceShorthandLayers } from './shorthand-coerce';
@@ -49,6 +50,8 @@ function expandShorthandLayer(sh: ShorthandLayer): Layer {
   if (sh.visible   !== undefined) base['visible']   = sh.visible;
   if (sh.locked    !== undefined) base['locked']    = sh.locked;
   if (sh.link      !== undefined) base['href']       = sh.link;
+  const effects = expandEffects(sh as Record<string, unknown>);
+  if (effects) base['effects'] = effects;
   applyFlowGrid(sh, base);
 
   switch (sh.type) {
@@ -78,7 +81,7 @@ function expandShorthandLayer(sh: ShorthandLayer): Layer {
       return {
         ...base,
         type: 'text',
-        content: { type: 'plain', value: sh.text ?? '' } as TextContent,
+        content: shorthandTextContent(sh),
         style: {
           ...(sh.font ? { font_family: sh.font } : {}),
           ...(sh.size ? { font_size: sh.size } : {}),

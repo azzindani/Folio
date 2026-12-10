@@ -2,6 +2,7 @@
 // shorthand-expand.ts to keep that file inside the 700-line budget.
 import type { Layer } from '../schema/types';
 import type { ShorthandLayer } from './shorthand-helpers';
+import { EFFECT_SHORTHAND_KEYS } from './shorthand-fields';
 
 
 /**
@@ -13,6 +14,7 @@ const CONSUMED_SHORTHAND_KEYS = new Set([
   'type', 'id', 'z', 'pos', 'position', 'at', 'size', 'x', 'y', 'width', 'height',
   'opacity', 'rotation', 'rotate', 'angle', 'flip_h', 'flip_v', 'visible', 'locked', 'link',
   'repeat', 'repeat_data', 'keep', 'repeat_columns', 'repeat_gap', 'span', 'flow_h',
+  ...EFFECT_SHORTHAND_KEYS,
 ]);
 
 /**

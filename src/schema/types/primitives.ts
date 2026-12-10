@@ -136,6 +136,10 @@ export interface RichTextSpan {
   color?: string;
   size?: number;
   font_family?: string;
+  /** Numeric weight for this run (bold:true means 700). */
+  weight?: number;
+  /** Marker band behind this run, sized to its measured width. */
+  highlight?: string;
 }
 
 export interface RichTextContent {
