@@ -91,18 +91,21 @@ export function loadProjectFonts(
   urlFor: (path: string) => string,
 ): void {
   if (typeof document === 'undefined' || !('fonts' in document)) return;
-  void import('../utils/font-name').then(({ fontFamilyFromFilename, fontWeightFromFilename, isFontFile }) => {
+  void import('../utils/font-name').then(({ fontFamilyFromFilename, fontWeightFromFilename, fontStyleFromFilename, isFontFile }) => {
     for (const f of fonts) {
       const file = f.path.split('/').pop() ?? '';
       if (!isFontFile(file)) continue;
       const family = fontFamilyFromFilename(file);
       const weight = fontWeightFromFilename(file);
+      // The italic file is its own face: registered without a style it REPLACED the
+      // upright one, and a whole headline drew italic in the editor.
+      const style = fontStyleFromFilename(file);
       if (!family) continue;
-      const key = `${family}::${weight}`;
+      const key = `${family}::${weight}::${style}`;
       if (loadedProjectFonts.has(key)) continue;
       loadedProjectFonts.add(key);
       try {
-        const face = new FontFace(family, `url("${urlFor(f.path)}")`, { weight, display: 'swap' });
+        const face = new FontFace(family, `url("${urlFor(f.path)}")`, { weight, style, display: 'swap' });
         void face.load().then(loaded => { (document as unknown as { fonts: FontFaceSet }).fonts.add(loaded); }).catch(() => { loadedProjectFonts.delete(key); });
       } catch { loadedProjectFonts.delete(key); }
     }

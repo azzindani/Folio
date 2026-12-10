@@ -14,6 +14,9 @@ export function fontFamilyFromFilename(file: string): string {
 /** CSS weight guess from a font filename's suffix tokens. */
 export function fontWeightFromFilename(file: string): string {
   const f = file.toLowerCase();
+  // A numeric token ("caveat-600.ttf") is the weight as written; it registered as 400 before.
+  const num = /(?:^|[-_ ])([1-9]00)(?=[-_ .]|$)/.exec(f.replace(FONT_FILE_RE, ''));
+  if (num?.[1]) return num[1];
   if (/extrabold|ultrabold|black|heavy/.test(f)) return '800';
   if (/semibold|demibold/.test(f)) return '600';
   if (/bold/.test(f)) return '700';
@@ -21,6 +24,11 @@ export function fontWeightFromFilename(file: string): string {
   if (/extralight|ultralight|thin/.test(f)) return '200';
   if (/light/.test(f)) return '300';
   return '400';
+}
+
+/** CSS font-style from a filename: an italic/oblique file must not stand in for the upright face. */
+export function fontStyleFromFilename(file: string): 'italic' | 'normal' {
+  return /italic|oblique/i.test(file.replace(FONT_FILE_RE, '')) ? 'italic' : 'normal';
 }
 
 export function isFontFile(file: string): boolean {

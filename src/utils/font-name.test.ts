@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fontFamilyFromFilename, fontWeightFromFilename, isFontFile } from './font-name';
+import { fontFamilyFromFilename, fontWeightFromFilename, fontStyleFromFilename, isFontFile } from './font-name';
 
 describe('fontFamilyFromFilename', () => {
   it('strips extension and weight suffix', () => {
@@ -37,5 +37,21 @@ describe('isFontFile', () => {
   it('accepts ttf/otf/woff/woff2 only', () => {
     for (const f of ['a.ttf', 'a.otf', 'a.woff', 'a.woff2', 'A.TTF']) expect(isFontFile(f)).toBe(true);
     for (const f of ['a.png', 'a.svg', 'a.txt', 'a']) expect(isFontFile(f)).toBe(false);
+  });
+});
+
+describe('fontWeightFromFilename — numeric tokens', () => {
+  it('reads a weight written as a number', () => {
+    expect(fontWeightFromFilename('caveat-600.ttf')).toBe('600');
+    expect(fontWeightFromFilename('instrument-serif-400-italic.ttf')).toBe('400');
+  });
+});
+
+describe('fontStyleFromFilename', () => {
+  it('an italic or oblique file is italic; everything else upright', () => {
+    expect(fontStyleFromFilename('instrument-serif-400-italic.ttf')).toBe('italic');
+    expect(fontStyleFromFilename('Inter-BoldItalic.ttf')).toBe('italic');
+    expect(fontStyleFromFilename('Lora-Oblique.otf')).toBe('italic');
+    expect(fontStyleFromFilename('caveat-600.ttf')).toBe('normal');
   });
 });

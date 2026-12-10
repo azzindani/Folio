@@ -6,6 +6,7 @@ import { resolveAssetUrl } from './render-context';
 import { applyFill, resolveColorOrGradient, type FillResult } from './fill-renderer';
 import { applyEffects } from './effects-renderer';
 import { drawRichText } from './rich-text';
+import { cssFontFamily } from './css-font-family';
 import { emMeasure } from '../utils/font-widths';
 import { LUCIDE_ICONS, resolveIconName } from './lucide-icons';
 import { shapePath } from '../engine/shape-paths';
@@ -298,7 +299,7 @@ export function renderText(layer: TextLayer, svg: SVGSVGElement): SVGElement {
       const pathId = defIdFor('textpath', style.text_path.d);
       appendDefOnce(getOrCreateDefs(svg), createSVGElement('path', { id: pathId, d: style.text_path.d, fill: 'none' }));
       const textEl = createSVGElement('text');
-      textEl.setAttribute('font-family', style.font_family ?? 'Inter, sans-serif');
+      textEl.setAttribute('font-family', cssFontFamily(style.font_family ?? 'Inter, sans-serif'));
       textEl.setAttribute('font-size', String(fontSize));
       textEl.setAttribute('font-weight', String(style.font_weight ?? 400));
       const spacing = drawnLetterSpacing(style, layer);
@@ -343,7 +344,7 @@ export function renderText(layer: TextLayer, svg: SVGSVGElement): SVGElement {
       }
 
       const textEl = createSVGElement('text', { x: textX, y: textY });
-      textEl.setAttribute('font-family', style.font_family ?? 'Inter, sans-serif');
+      textEl.setAttribute('font-family', cssFontFamily(style.font_family ?? 'Inter, sans-serif'));
       textEl.setAttribute('font-size', String(fontSize));
       textEl.setAttribute('font-weight', String(style.font_weight ?? 400));
       if (style.text_decoration && style.text_decoration !== 'none') {

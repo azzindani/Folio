@@ -10,6 +10,7 @@
 import type { RichTextSpan, TextStyle } from '../schema/types';
 import { createSVGElement } from './svg-utils';
 import { emMeasure } from '../utils/font-widths';
+import { cssFontFamily } from './css-font-family';
 
 export interface RichSegment { text: string; span: number; x: number; width: number }
 export interface RichLine { segments: RichSegment[]; width: number }
@@ -108,7 +109,7 @@ export function drawRichText(
       }));
     }
     const textEl = createSVGElement('text', { x: box.x + offset, y: baseline });
-    textEl.setAttribute('font-family', style.font_family ?? 'Inter, sans-serif');
+    textEl.setAttribute('font-family', cssFontFamily(style.font_family ?? 'Inter, sans-serif'));
     textEl.setAttribute('font-size', String(fontSize));
     textEl.setAttribute('font-weight', String(style.font_weight ?? 400));
     textEl.setAttribute('fill', fill);
@@ -120,7 +121,7 @@ export function drawRichText(
       // Each run starts where the layout measured it, so a marker band and its words cannot drift apart.
       const tspan = createSVGElement('tspan', { x: box.x + offset + seg.x });
       tspan.textContent = seg.text;
-      if (span.font_family) tspan.setAttribute('font-family', span.font_family);
+      if (span.font_family) tspan.setAttribute('font-family', cssFontFamily(span.font_family));
       // bold:true keeps the "bold" keyword it always wrote; a numeric weight is written as given.
       if (typeof span.weight === 'number') tspan.setAttribute('font-weight', String(span.weight));
       else if (span.bold) tspan.setAttribute('font-weight', 'bold');
