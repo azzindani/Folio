@@ -60,20 +60,72 @@ const GENERIC_FONT = new Set([
   'ui-serif', 'cursive', 'fantasy', 'inherit', 'dejavu sans',
 ]);
 
+// A family the export bundles is registered from the very files resvg draws with
+// (/__fonts, editor/server-fonts.ts): Google's cut of the same name can differ —
+// web Source Serif 4 runs wider, and pinned runs collided only in the editor.
+interface BundledFace { family: string; weight: number; style: 'normal' | 'italic'; file: string }
+let bundleIndex: Promise<Map<string, BundledFace[]>> | null = null;
+
+function bundledFaces(): Promise<Map<string, BundledFace[]>> {
+  bundleIndex ??= import('../utils/font-name').then(({ squashFamily }) =>
+    fetch('/__fonts/index.json', { credentials: 'same-origin' })
+      .then(r => (r.ok ? (r.json() as Promise<BundledFace[]>) : []))
+      .then(list => {
+        const by = new Map<string, BundledFace[]>();
+        for (const f of list) { const k = squashFamily(f.family); by.set(k, [...(by.get(k) ?? []), f]); }
+        return by;
+      }))
+    .catch(() => new Map<string, BundledFace[]>());
+  return bundleIndex;
+}
+
+function registerBundled(fam: string, faces: BundledFace[]): void {
+  for (const f of faces) {
+    try {
+      const face = new FontFace(fam, `url("/__fonts/${encodeURIComponent(f.file)}")`, { weight: String(f.weight), style: f.style, display: 'swap' });
+      void face.load().then(loaded => { (document as unknown as { fonts: FontFaceSet }).fonts.add(loaded); }).catch(() => { /* this face stays on the fallback */ });
+    } catch { /* FontFace unavailable — the Google link below never ran, the generic fallback shows */ }
+  }
+}
+
+/** Every family a design names: style, rich-text runs, every group and page. */
+export function designFontFamilies(spec: { layers?: unknown[]; pages?: { layers?: unknown[] }[] }): string[] {
+  const out = new Set<string>();
+  const walk = (layers: unknown[] | undefined): void => {
+    for (const raw of layers ?? []) {
+      const l = raw as { style?: { font_family?: unknown }; font_family?: unknown; content?: { spans?: { font_family?: unknown }[] }; layers?: unknown[] };
+      for (const fam of [l.style?.font_family, l.font_family, ...(l.content?.spans ?? []).map(s => s.font_family)]) if (typeof fam === 'string') out.add(fam);
+      if (Array.isArray(l.layers)) walk(l.layers);
+    }
+  };
+  walk(spec.layers);
+  for (const p of spec.pages ?? []) walk(p.layers);
+  return [...out];
+}
+
 export function ensureDesignFonts(families: string[]): void {
   if (typeof document === 'undefined') return;
   for (const raw of families) {
-    const fam = (raw ?? '').trim().replace(/^['"]|['"]$/g, '');
+    const fam = (raw ?? '').split(',')[0]?.trim().replace(/^['"]|['"]$/g, '') ?? '';
     const key = fam.toLowerCase();
     // $heading/$body/$mono are theme tokens (loaded via type-packs/static link).
     if (!fam || fam.startsWith('$') || GENERIC_FONT.has(key) || loadedDesignFamilies.has(key)) continue;
     loadedDesignFamilies.add(key);
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = `https://fonts.googleapis.com/css2?family=${fam.replace(/ /g, '+')}:wght@400;500;700;800&display=swap`;
-    link.setAttribute('data-folio-fonts', 'design');
-    document.head.appendChild(link);
+    void bundledFaces().then(async by => {
+      const { squashFamily } = await import('../utils/font-name');
+      const faces = by.get(squashFamily(fam));
+      if (faces?.length) registerBundled(fam, faces); else googleLink(fam);
+    });
   }
+}
+
+/** A family the bundle lacks: Google's, one link per family so one bogus name can't 400 the batch. */
+function googleLink(fam: string): void {
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = `https://fonts.googleapis.com/css2?family=${fam.replace(/ /g, '+')}:wght@400;500;700;800&display=swap`;
+  link.setAttribute('data-folio-fonts', 'design');
+  document.head.appendChild(link);
 }
 
 // ── Project fonts (WP-1.6) ────────────────────────────────────
@@ -117,5 +169,6 @@ export function _resetFontLoader(): void {
   injected = false;
   loadedDesignFamilies.clear();
   loadedProjectFonts.clear();
+  bundleIndex = null;
   document.head.querySelectorAll('[data-folio-fonts="type-packs"],[data-folio-fonts="design"]').forEach(el => el.remove());
 }

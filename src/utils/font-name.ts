@@ -31,6 +31,11 @@ export function fontStyleFromFilename(file: string): 'italic' | 'normal' {
   return /italic|oblique/i.test(file.replace(FONT_FILE_RE, '')) ? 'italic' : 'normal';
 }
 
+/** Lower-case letters and digits only: "Source Serif 4" and "SourceSerif4" meet here. */
+export function squashFamily(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
 export function isFontFile(file: string): boolean {
   return FONT_FILE_RE.test(file);
 }

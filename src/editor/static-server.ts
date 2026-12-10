@@ -46,6 +46,7 @@ import { proxyFor } from '../mcp/engine/video-proxy';
 import { exportRoute, attachmentHeader } from './server-export';
 import { clipRoute } from './server-clip';
 import { measureRoute } from './server-clip-measure';
+import { fontsRoute } from './server-fonts';
 import { isLibraryPath, libraryAbsPath } from '../mcp/engine/asset-library';
 // Shared inline favicon so server-rendered pages get the same tab icon as the editor.
 import { FAVICON_LINK } from '../utils/favicon';
@@ -633,6 +634,7 @@ Bun.serve({
     // cached on demand), and the page polls /__library/stat to auto-refresh
     // when new work lands. Auth already passed above (editor gate); the cookie
     // it set rides along on the thumb/stat fetches.
+    const fonts = fontsRoute(url.pathname); if (fonts) return fonts; // the export's own faces (server-fonts.ts)
     if (url.pathname === '/library' || url.pathname === '/library.html') {
       // collectLibrary scans the whole projects tree — cap concurrent scans so a
       // burst of /library hits can't pile up and peg the container.
