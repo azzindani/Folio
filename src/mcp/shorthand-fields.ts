@@ -94,7 +94,7 @@ export function expandEffects(sh: Record<string, unknown>): Effects | undefined 
 // through empty. Spans are read here; the renderer wraps them as one paragraph
 // (renderer/rich-text.ts).
 
-const SPAN_KEYS = ['text', 'bold', 'italic', 'color', 'size', 'font_family', 'highlight', 'weight'] as const;
+const SPAN_KEYS = ['text', 'bold', 'italic', 'color', 'size', 'font_family', 'highlight', 'weight', 'underline'] as const;
 
 /** One authored span → a RichTextSpan (accepts `font` for font_family), or null when it has no text. */
 function toSpan(v: unknown): RichTextSpan | null {

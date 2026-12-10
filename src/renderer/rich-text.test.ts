@@ -76,6 +76,14 @@ describe('drawRichText', () => {
     expect(g.querySelector('text')?.getAttribute('style')).toContain('white-space:pre');
   });
 
+  it('underlines a whole layer (text_decoration) or one run (underline:true)', () => {
+    const whole = draw([{ text: 'github.com/x' }], { ...style, text_decoration: 'underline' } as never, 2000);
+    expect(whole.querySelector('text')?.getAttribute('text-decoration')).toBe('underline');
+    const run = draw([{ text: 'see ' }, { text: 'the repo', underline: true }], style, 2000);
+    expect(run.querySelector('text')?.getAttribute('text-decoration')).toBeNull();
+    expect(run.querySelectorAll('tspan')[1]?.getAttribute('text-decoration')).toBe('underline');
+  });
+
   it('centre alignment offsets each line by its own slack', () => {
     const g = draw([{ text: 'short' }], { ...style, align: 'center' } as never, 600);
     const x = Number(g.querySelector('text')?.getAttribute('x'));

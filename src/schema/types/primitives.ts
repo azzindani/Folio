@@ -140,6 +140,8 @@ export interface RichTextSpan {
   weight?: number;
   /** Marker band behind this run, sized to its measured width. */
   highlight?: string;
+  /** Underline this run (a link inside a sentence). */
+  underline?: boolean;
 }
 
 export interface RichTextContent {

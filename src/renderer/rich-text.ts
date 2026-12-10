@@ -116,6 +116,8 @@ export function drawRichText(
     textEl.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
     textEl.setAttribute('style', 'white-space:pre'); // SVG 2 browsers read this, not xml:space
     if (typeof style.letter_spacing === 'number' && style.letter_spacing) textEl.setAttribute('letter-spacing', `${style.letter_spacing}px`);
+    // The layer's decoration (an underlined link line) — the rich path used to drop it.
+    if (style.text_decoration && style.text_decoration !== 'none') textEl.setAttribute('text-decoration', style.text_decoration);
     for (const seg of line.segments) {
       const span = spans[seg.span];
       if (!span) continue;
@@ -130,6 +132,7 @@ export function drawRichText(
       if (typeof span.weight === 'number') tspan.setAttribute('font-weight', String(span.weight));
       else if (span.bold) tspan.setAttribute('font-weight', 'bold');
       if (span.italic) tspan.setAttribute('font-style', 'italic');
+      if (span.underline) tspan.setAttribute('text-decoration', 'underline');
       if (span.color) tspan.setAttribute('fill', span.color);
       if (span.size) tspan.setAttribute('font-size', String(span.size));
       textEl.appendChild(tspan);
