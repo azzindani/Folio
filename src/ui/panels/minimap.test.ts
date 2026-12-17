@@ -189,6 +189,28 @@ describe('MinimapManager — sizing before the panel is laid out', () => {
     c.remove();
   });
 
+  it('a hidden panel does not poll every frame; it draws once it gets a width', () => {
+    // On a phone the minimap is hidden. It used to requestAnimationFrame itself
+    // forever, forcing a layout 60×/s for the whole session.
+    let observed: ResizeObserverCallback | null = null;
+    vi.stubGlobal('ResizeObserver', class { constructor(cb: ResizeObserverCallback) { observed = cb; } observe(): void {} disconnect(): void {} unobserve(): void {} });
+    const raf = vi.spyOn(window, 'requestAnimationFrame');
+    let width = 0;
+    const state = new StateManager();
+    const c = makeContainer(0);
+    Object.defineProperty(c, 'clientWidth', { get: () => width, configurable: true });
+    new MinimapManager(c, state);
+    state.set('design', POSTER);
+    expect(raf).not.toHaveBeenCalled();
+    expect(thumb(c)).toBeNull();
+    width = 300;
+    (observed as unknown as () => void)();
+    expect(thumb(c)).not.toBeNull();
+    raf.mockRestore();
+    vi.unstubAllGlobals();
+    c.remove();
+  });
+
   it('keeps the design\'s aspect ratio once the width is measurable', () => {
     const state = new StateManager();
     const c = makeContainer(300);

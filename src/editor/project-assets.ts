@@ -9,6 +9,7 @@
 import { setAssetUrlResolver } from '../renderer/render-context';
 import { loadProjectFonts as registerFonts } from '../styles/font-loader';
 import { assetUrl } from './asset-url';
+import { fetchAssetListing } from './asset-listing-fetch';
 import type { ImageImportHandler } from './image-import-handler';
 
 /** What the app lends this module: a token reader and the drop handler. */
@@ -54,11 +55,8 @@ export function wireProjectAssets(host: ProjectAssetHost, designRel: string): vo
  */
 export async function loadFonts(host: ProjectAssetHost, project: string): Promise<void> {
   try {
-    const r = await fetch(`/__project_files/${encodeURIComponent(project)}/__assets`, {
-      credentials: 'include', headers: authed(host.readToken()),
-    });
-    if (!r.ok) return;
-    const j = await r.json() as { ok?: boolean; assets?: Array<{ path: string; kind: string }> };
+    const j = await fetchAssetListing(project, authed(host.readToken())) as { assets?: Array<{ path: string; kind: string }> } | null;
+    if (!j) return;
     const fonts = (j.assets ?? []).filter(a => a.kind === 'fonts');
     if (fonts.length === 0) return;
     registerFonts(fonts, (p) => assetUrl(project, p));

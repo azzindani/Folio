@@ -273,19 +273,14 @@ export class EditorApp extends EditorAppBase {
     // Command palette
     this.commandPalette = new CommandPalette(this.container, this.state, this);
 
-    // Initialize Monaco payload editor (lazy loaded)
+    // Payload editor shell — Monaco is fetched only when Payload mode opens
     // viewportArea is cleared by ViewportLayoutManager, so create the container programmatically
     const monacoContainer = document.createElement('div');
     monacoContainer.className = 'monaco-container';
     monacoContainer.style.display = 'none';
     viewportArea.appendChild(monacoContainer);
+    // Monaco itself loads on the first visit to Payload mode (PayloadEditor.ensureLoaded).
     this.payloadEditor = new PayloadEditor(monacoContainer, this.state);
-    this.payloadEditor.init().catch(() => {
-      // Monaco failed to load — payload mode unavailable but visual mode still works
-      import('../utils/toast').then(({ showToast }) => {
-        showToast('Payload editor unavailable — visual mode only', 'warning');
-      });
-    });
 
     // Load default theme + sample design
     this.state.set('theme', BUILTIN_THEMES['dark-tech']);

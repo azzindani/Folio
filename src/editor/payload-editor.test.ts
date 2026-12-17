@@ -55,6 +55,20 @@ describe('PayloadEditor', () => {
     document.body.innerHTML = '';
   });
 
+  it('does not load Monaco at startup — only when Payload mode opens', async () => {
+    const { state } = await setupEditor();
+    await new Promise(r => setTimeout(r, 0));
+    expect(mockMonaco.editor.create).not.toHaveBeenCalled();
+    state.set('mode', 'payload', false);
+    await new Promise(r => setTimeout(r, 0));
+    await new Promise(r => setTimeout(r, 0));
+    expect(mockMonaco.editor.create).toHaveBeenCalledTimes(1);
+    state.set('mode', 'visual', false);
+    state.set('mode', 'payload', false);
+    await new Promise(r => setTimeout(r, 0));
+    expect(mockMonaco.editor.create).toHaveBeenCalledTimes(1);
+  });
+
   it('constructs without error', async () => {
     const { editor } = await setupEditor();
     expect(editor).toBeDefined();

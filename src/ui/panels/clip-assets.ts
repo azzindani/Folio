@@ -3,6 +3,7 @@
 // is read back from where an asset URL points; nothing has to be handed to the panel.
 
 import { resolveAssetUrl } from '../../renderer/render-context';
+import { fetchAssetListing } from '../../editor/asset-listing-fetch';
 
 export interface ProjectAsset { path: string; kind: string }
 
@@ -31,9 +32,8 @@ export function projectAssets(fresh = false): Promise<ProjectAsset[]> {
   if (fresh) listed.delete(project);
   let p = listed.get(project);
   if (!p) {
-    p = fetch(`/__project_files/${encodeURIComponent(project)}/__assets`, { credentials: 'include', headers: authHeaders() })
-      .then(r => (r.ok ? r.json() as Promise<{ assets?: ProjectAsset[] }> : { assets: [] }))
-      .then(j => j.assets ?? [], () => []);
+    p = fetchAssetListing(project, authHeaders(), fresh)
+      .then(j => ((j as { assets?: ProjectAsset[] } | null)?.assets ?? []), () => []);
     listed.set(project, p);
   }
   return p;

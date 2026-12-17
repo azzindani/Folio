@@ -5,6 +5,8 @@
 // op, so a file uploaded here is one an MCP call can immediately resolve by
 // path — there is no second store and no sync step.
 
+import { fetchAssetListing, forgetAssetListings } from '../../editor/asset-listing-fetch';
+
 /** One stored asset. Library rows are recognisable by a "lib/" path. */
 export interface AssetRow {
   id: string;
@@ -109,9 +111,8 @@ export class AssetIO {
   async list(): Promise<Listing | { error: string }> {
     if (!this.project) return { error: 'No project selected.' };
     try {
-      const r = await fetch(`${this.base()}/__assets`, { credentials: 'include', headers: this.headers() });
-      if (!r.ok) return { error: `Could not list assets (${r.status}).` };
-      const j = await r.json() as { assets?: AssetRow[]; folders?: string[]; library_folders?: string[] };
+      const j = await fetchAssetListing(this.project, this.headers()) as { assets?: AssetRow[]; folders?: string[]; library_folders?: string[] } | null;
+      if (!j) return { error: 'Could not list assets.' };
       return { assets: j.assets ?? [], folders: j.folders ?? [], libraryFolders: j.library_folders ?? [] };
     } catch {
       return { error: 'Could not reach the project server.' };
@@ -137,6 +138,7 @@ export class AssetIO {
         body: file,
       });
       const j = await r.json().catch(() => ({})) as { ok?: boolean; error?: string };
+      if (r.ok && j.ok) forgetAssetListings();
       return r.ok && j.ok ? { ok: true } : { ok: false, error: j.error ?? `HTTP ${r.status}` };
     } catch {
       return { ok: false, error: 'upload failed' };
@@ -166,6 +168,7 @@ export class AssetIO {
       });
       const j = await r.json().catch(() => ({})) as { ok?: boolean; error?: string; hint?: string; path?: string };
       if (!r.ok || !j.ok) return { ok: false, error: j.error ?? `Failed (${r.status})`, hint: j.hint ?? '' };
+      forgetAssetListings();
       return { ok: true, ...(j.path ? { path: j.path } : {}) };
     } catch {
       return { ok: false, error: 'Could not reach the project server.' };

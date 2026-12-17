@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { AssetPanelManager } from './asset-panel';
 import { StateManager } from '../../editor/state';
 import type { DesignSpec } from '../../schema/types';
+import { forgetAssetListings } from '../../editor/asset-listing-fetch';
 
 const ASSETS = [
   { id: 'flat', path: 'assets/images/flat.png', kind: 'images', bytes: 2048, width: 800, height: 600 },
@@ -83,6 +84,7 @@ const dismissDialog = async (): Promise<void> => {
 };
 
 beforeEach(() => {
+  forgetAssetListings(); // the listing is shared for 3 s across callers — not across tests
   container = document.createElement('div');
   document.body.appendChild(container);
   state = new StateManager();

@@ -13,11 +13,28 @@ export class PayloadEditor {
   private isUpdatingFromEditor = false;
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
   private markers: import('monaco-editor').editor.IMarkerData[] = [];
+  private loading: Promise<void> | null = null;
 
   constructor(container: HTMLElement, state: StateManager) {
     this.container = container;
     this.state = state;
     this.state.subscribe(this.onStateChange.bind(this));
+    if (state.get().mode === 'payload') this.ensureLoaded();
+  }
+
+  /**
+   * Load Monaco the first time Payload mode is opened — never at startup. It is
+   * a 3.6 MB chunk (~1 MB gzipped) whose parse was the longest task when a
+   * phone opened the editor, for a view most sessions never open.
+   */
+  ensureLoaded(): Promise<void> {
+    this.loading ??= this.init().then(() => { this.editor?.layout(); }).catch(() => {
+      this.loading = null; // let a later visit try again
+      void import('../utils/toast').then(({ showToast }) => {
+        showToast('Payload editor unavailable — visual mode only', 'warning');
+      });
+    });
+    return this.loading;
   }
 
   async init(): Promise<void> {
@@ -160,8 +177,9 @@ export class PayloadEditor {
 
     if (changedKeys.includes('mode')) {
       this.container.style.display = state.mode === 'payload' ? 'block' : 'none';
-      if (state.mode === 'payload' && this.editor) {
-        this.editor.layout();
+      if (state.mode === 'payload') {
+        if (this.editor) this.editor.layout();
+        else void this.ensureLoaded();
       }
     }
   }
@@ -173,7 +191,8 @@ export class PayloadEditor {
 
   show(): void {
     this.container.style.display = 'block';
-    this.editor?.layout();
+    if (!this.editor) { void this.ensureLoaded(); return; }
+    this.editor.layout();
     this.syncFromState();
   }
 

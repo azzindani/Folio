@@ -20,6 +20,8 @@ export class MinimapManager {
   private vpBox!: HTMLDivElement;
   private mapW = 0;
   private mapH = 0;
+  /** A change arrived while the panel had no size (hidden, e.g. on a phone): draw when it gets one. */
+  private stale = true;
 
   constructor(container: HTMLElement, state: StateManager) {
     this.container = container;
@@ -56,6 +58,10 @@ export class MinimapManager {
     this.container.appendChild(this.vpBox);
 
     this.surface.addEventListener('mousedown', this.onDrag.bind(this));
+    // Redraw when the panel first gets (or changes) a width — not by polling.
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => { if (this.stale && this.container.clientWidth) this.refreshThumbnail(); }).observe(this.container);
+    }
     this.refreshThumbnail();
   }
 
@@ -69,8 +75,14 @@ export class MinimapManager {
     // while the canvas ELEMENT stretched to the panel's real ~300px — so the
     // minimap showed a portrait design as very nearly square. Wait for a real
     // measurement instead of guessing one.
+    // A hidden panel (the phone layout) measures 0. This used to retry on every
+    // animation frame for as long as it stayed hidden — a forced layout 60×/s
+    // for the whole session (1.3 s of a phone's first 2.5 s, profiled
+    // 2026-12-17). Mark it stale instead; the ResizeObserver draws it once it
+    // has a size.
     const avail = this.container.clientWidth;
-    if (!avail) { requestAnimationFrame(() => this.refreshThumbnail()); return; }
+    if (!avail) { this.stale = true; return; }
+    this.stale = false;
 
     // A tall design would otherwise claim the whole panel: a 1080×1350 poster
     // at 300px wide wants 375px of height, which is more than the properties
