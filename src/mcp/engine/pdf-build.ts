@@ -14,7 +14,7 @@ import { serializeSVGElement } from './svg-export';
 import { extractVectorTextCandidates, type VectorTextRun } from '../../export/pdf-vector-text';
 import { PX2PT, drawVectorRun, type PdfTextDoc } from '../../export/pdf-draw';
 import { pickFont, fontFileBase64, type FontPick } from './pdf-fonts';
-import { pngToJpeg } from './asset-jpeg';
+import { pngToJpeg, sofBeforeHuffman } from './asset-jpeg';
 
 /** Minimal slice of the jsPDF surface the builder touches (draw + raster). */
 export interface PdfDoc extends PdfTextDoc {
@@ -79,7 +79,8 @@ export function addVectorPdfPage(
  * The raster sits on an opaque white background, so JPEG loses no alpha.
  */
 export function pageImage(png: Buffer): { uri: string; fmt: 'PNG' | 'JPEG' } {
-  const jpg = pngToJpeg(png, { fullChroma: true });
+  const raw = pngToJpeg(png, { fullChroma: true });
+  const jpg = raw ? sofBeforeHuffman(raw) : null;
   if (jpg && jpg.length < png.length) return { uri: `data:image/jpeg;base64,${jpg.toString('base64')}`, fmt: 'JPEG' };
   return { uri: `data:image/png;base64,${png.toString('base64')}`, fmt: 'PNG' };
 }

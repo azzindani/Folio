@@ -29,3 +29,32 @@ export function pngToJpeg(png: Buffer, opts: { fullChroma?: boolean } = {}): Buf
   });
   return r.status === 0 && r.stdout && r.stdout.length > 0 ? r.stdout : null;
 }
+
+const isSof = (m: number): boolean => m >= 0xc0 && m <= 0xc3;
+
+/**
+ * Move the frame header (SOF) ahead of the Huffman tables (DHT, 0xC4).
+ * ffmpeg writes DHT first; jsPDF's JPEG reader counts 0xC4 as a frame header,
+ * reads its bytes as the size and embeds a full page as a 2×257 image (every
+ * PDF viewer then smears it into streaks). Tables may legally sit on either
+ * side of the frame header, so the reordered file decodes identically.
+ * Anything unexpected returns the bytes untouched.
+ */
+export function sofBeforeHuffman(jpg: Buffer): Buffer {
+  if (jpg.length < 4 || jpg[0] !== 0xff || jpg[1] !== 0xd8) return jpg;
+  const segs: { marker: number; bytes: Buffer }[] = [];
+  let p = 2;
+  while (p + 4 <= jpg.length && jpg[p] === 0xff && jpg[p + 1] !== 0xda) {
+    const end = p + 2 + jpg.readUInt16BE(p + 2);
+    if (end > jpg.length) return jpg;
+    segs.push({ marker: jpg[p + 1], bytes: jpg.subarray(p, end) });
+    p = end;
+  }
+  if (jpg[p] !== 0xff || jpg[p + 1] !== 0xda) return jpg; // no scan header found
+  const sofAt = segs.findIndex(s => isSof(s.marker));
+  const dhtAt = segs.findIndex(s => s.marker === 0xc4);
+  if (sofAt < 0 || dhtAt < 0 || sofAt < dhtAt) return jpg;
+  const [sof] = segs.splice(sofAt, 1);
+  segs.splice(dhtAt, 0, sof);
+  return Buffer.concat([jpg.subarray(0, 2), ...segs.map(s => s.bytes), jpg.subarray(p)]);
+}
