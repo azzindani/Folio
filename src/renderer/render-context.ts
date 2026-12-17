@@ -63,3 +63,25 @@ export function resolveAssetUrl(src: string): string {
   if (/^(data:|blob:|https?:|\/\/|\/|#)/i.test(src)) return src;
   return assetUrlResolver(src);
 }
+
+// ── Who rasterizes the SVG ────────────────────────────────────
+// Some effects have two forms with opposite costs. A soft rect shadow drawn as
+// gradients + corner images (rect-shadow.ts) is 10× cheaper than a blur filter
+// in resvg, but Chrome blurs on Skia almost for free and pays ~35 ms a page to
+// decode the corner images (measured 2026-12-17, Pixel 7 ×4). A real browser
+// paints its own SVG; anywhere else (the server's DOM shim, tests) the SVG goes
+// to resvg.
+
+let rasterOverride: boolean | null = null;
+
+/** Force the answer of rasterizedByResvg (tests); null restores detection. */
+export function setResvgRaster(on: boolean | null): void {
+  rasterOverride = on;
+}
+
+/** True when this SVG will be drawn by resvg rather than painted by a browser. */
+export function rasterizedByResvg(): boolean {
+  if (rasterOverride !== null) return rasterOverride;
+  const ua = typeof navigator === 'undefined' ? '' : String(navigator.userAgent ?? '');
+  return !/Mozilla/.test(ua) || /jsdom/i.test(ua);
+}

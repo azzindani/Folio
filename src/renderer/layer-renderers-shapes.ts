@@ -1,7 +1,7 @@
 // Folio renderer — SVG-native shape/text/image/icon renderers (verbatim).
 import type { RectLayer, CircleLayer, PathLayer, PolygonLayer, LineLayer, TextLayer, ImageLayer, IconLayer } from '../schema/types';
 import { createSVGElement, getOrCreateDefs, defIdFor, appendDefOnce } from './svg-utils';
-import { resolveAssetUrl } from './render-context';
+import { resolveAssetUrl, rasterizedByResvg } from './render-context';
 
 import { applyFill, resolveColorOrGradient, type FillResult } from './fill-renderer';
 import { splitRectShadows, drawRectShadows } from './rect-shadow';
@@ -89,9 +89,9 @@ export function renderRect(layer: RectLayer, svg: SVGSVGElement): SVGElement {
 
   applyCommonAttributes(el, layer);
 
-  // Soft shadows of a plain rect are drawn exactly as gradients (rect-shadow.ts) —
+  // For resvg, soft shadows of a plain rect are drawn exactly as gradients (rect-shadow.ts) —
   // the blur filter was most of a page's raster time. The rest stay in the filter.
-  const split = layer.effects
+  const split = layer.effects && rasterizedByResvg()
     ? splitRectShadows({ fill: fillResult?.fill, fillOpacity: fillResult?.opacity, stroked: Boolean(sn), radius: layer.radius, effects: layer.effects })
     : null;
   let fx = layer.effects && split?.exact.length ? { ...layer.effects, shadows: split.rest } : layer.effects;

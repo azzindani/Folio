@@ -3,6 +3,7 @@ import { Resvg } from '@resvg/resvg-js';
 import { erf, falloff, parseColor, splitRectShadows, drawRectShadows } from './rect-shadow';
 import { renderLayer } from './renderer';
 import { createSVGRoot } from './svg-utils';
+import { setResvgRaster, rasterizedByResvg } from './render-context';
 import type { RectLayer, Shadow } from '../schema/types';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -91,6 +92,10 @@ describe('drawRectShadows', () => {
 });
 
 describe('renderLayer rect — exact shadows', () => {
+  it('detects the DOM shim (tests, server) as a resvg raster', () => {
+    expect(rasterizedByResvg()).toBe(true);
+  });
+
   const rect = (o: Partial<RectLayer> = {}): RectLayer => ({
     id: 'card', type: 'rect', z: 0, x: 40, y: 40, width: 120, height: 80, fill: { type: 'solid', color: '#FFFFFF' }, radius: 6,
     effects: { shadows: [sh()] }, ...o,
@@ -145,6 +150,19 @@ describe('renderLayer rect — exact shadows', () => {
     for (const [px, py] of [[124, 95], [136, 95], [109, 118], [124, 118], [92, 72]] as [number, number][]) {
       const a = 0.5 * falloff(px + 0.5, 100, 118, 12) * falloff(py + 0.5, 80, 110, 12);
       expect(Math.abs(at(px, py) - 255 * (1 - a))).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('leaves the shadow to the blur filter where a browser paints the SVG', () => {
+    setResvgRaster(false);
+    try {
+      const svg = createSVGRoot(240, 200);
+      const el = renderLayer(rect(), svg);
+      expect(el.getAttribute('filter')).toMatch(/^url\(#fx-/);
+      expect(svg.querySelector('feDropShadow')).not.toBeNull();
+      expect(svg.querySelector('image')).toBeNull();
+    } finally {
+      setResvgRaster(null);
     }
   });
 });
