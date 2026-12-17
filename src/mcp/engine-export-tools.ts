@@ -29,7 +29,7 @@ import { exportKey, findReusable, recordExport } from './engine/export-receipt';
 
 import { renderToSVGString, renderToSVGElement, serializeSVGElement } from './engine/svg-export';
 import { resolveImageAssets } from './engine/asset-resolve';
-import { prepareVectorPdfPage, pdfRasterJob, finishVectorPdfPage, type PdfDoc, type PreparedPdfPage } from './engine/pdf-build';
+import { prepareVectorPdfPage, pdfRasterJob, finishVectorPdfPage, pageJpegs, type PdfDoc, type PreparedPdfPage } from './engine/pdf-build';
 import { rasterizeParallelSync } from '../utils/resvg-isolate';
 import { buildPptx, type PptxSlide } from '../export/pptx-export';
 import { extractPptxTexts } from '../export/pptx-text-extract';
@@ -306,8 +306,12 @@ export function exportDesign(args: { design_path: string; format: string; output
         }
       });
       const live = prepared.filter((x): x is PreparedPdfPage => x !== null);
-      const rasters = rasterizeParallelSync(live.map(x => pdfRasterJob(x, scale, projDir)), Math.min(3, Math.max(1, os.cpus().length - 1)));
+      // Every core: the export call waits on these renderers and nothing else runs meanwhile.
+      const rasters = rasterizeParallelSync(live.map(x => pdfRasterJob(x, scale, projDir)), Math.min(4, Math.max(1, os.cpus().length)));
       const rasterOf = new Map(live.map((x, n) => [x, rasters[n]]));
+      const okPngs = rasters.flatMap(r => (r instanceof Error || !r ? [] : [r.png]));
+      const jpgs = pageJpegs(okPngs);
+      const jpgOf = new Map(okPngs.map((p, n) => [p, jpgs[n] ?? null]));
       prepared.forEach((prep, i) => {
         const w = prep?.width ?? W, h = prep?.height ?? H;
         const orient = w >= h ? 'landscape' : 'portrait';
@@ -319,7 +323,7 @@ export function exportDesign(args: { design_path: string; format: string; output
           failedPages.push({ page: i + 1, error: raster instanceof Error ? raster.message : 'no raster' });
           return;
         }
-        vectorRuns += finishVectorPdfPage(pdf as unknown as PdfDoc, prep, raster.png, registered);
+        vectorRuns += finishVectorPdfPage(pdf as unknown as PdfDoc, prep, raster.png, registered, jpgOf.get(raster.png) ?? null);
         for (const r of collectHrefRects(sheetSpecs[i]?.layers ?? [])) {
           pdf.link(toPt(r.x), toPt(r.y), toPt(r.w), toPt(r.h), { url: r.href });
         }

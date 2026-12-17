@@ -10,6 +10,9 @@
  * ffmpeg does the encoding — the image ships it for sound and video already.
  */
 import { spawnSync } from 'child_process';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 
 /** True when every pixel of an RGBA buffer is fully opaque. */
 export function isOpaque(rgba: Uint8Array | Uint8ClampedArray): boolean {
@@ -28,6 +31,32 @@ export function pngToJpeg(png: Buffer, opts: { fullChroma?: boolean } = {}): Buf
     input: png, maxBuffer: 256 * 1024 * 1024,
   });
   return r.status === 0 && r.stdout && r.stdout.length > 0 ? r.stdout : null;
+}
+
+/**
+ * pngToJpeg for many images at once: one ffmpeg per image, all running together
+ * (a 7-page PDF spent 3.2 s encoding its pages one after another). Same
+ * encoder and settings, so each result is byte-identical to pngToJpeg's.
+ */
+export function pngsToJpegs(pngs: Buffer[], opts: { fullChroma?: boolean } = {}): Array<Buffer | null> {
+  if (pngs.length <= 1) return pngs.map(p => pngToJpeg(p, opts));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'folio-jpeg-'));
+  try {
+    pngs.forEach((p, i) => fs.writeFileSync(path.join(dir, `${i}.png`), p));
+    const chroma = opts.fullChroma ? '-pix_fmt yuvj444p' : '';
+    const script = `i=0; while [ "$i" -lt "$1" ]; do ffmpeg -v error -f png_pipe -i "$2/$i.png" ${chroma} -q:v 2 -f mjpeg "$2/$i.jpg" & i=$((i+1)); done; wait`;
+    spawnSync('sh', ['-c', script, 'sh', String(pngs.length), dir]);
+    return pngs.map((_, i) => {
+      try {
+        const b = fs.readFileSync(path.join(dir, `${i}.jpg`));
+        return b.length > 0 ? b : null;
+      } catch {
+        return null;
+      }
+    });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 const isSof = (m: number): boolean => m >= 0xc0 && m <= 0xc3;

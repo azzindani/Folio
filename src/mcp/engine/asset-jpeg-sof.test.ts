@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'child_process';
 import { encode } from 'fast-png';
 import { jsPDF } from 'jspdf';
-import { pngToJpeg, sofBeforeHuffman } from './asset-jpeg';
+import { pngToJpeg, pngsToJpegs, sofBeforeHuffman } from './asset-jpeg';
 
 const hasFfmpeg = spawnSync('ffmpeg', ['-version']).error === undefined;
 
@@ -65,5 +65,15 @@ describe('sofBeforeHuffman', () => {
     const jpg = pngToJpeg(png, { fullChroma: true });
     expect(jpg).not.toBeNull();
     expect(embeddedSize(sofBeforeHuffman(jpg as Buffer))).toEqual({ w, h });
+  });
+
+  it.skipIf(!hasFfmpeg)('encodes a batch together, byte-identical to one at a time', () => {
+    const pngs = [11, 23, 37].map(k => {
+      const data = new Uint8Array(64 * 48 * 3).map((_, i) => (i * k) % 251);
+      return Buffer.from(encode({ width: 64, height: 48, data, channels: 3 }));
+    });
+    const batch = pngsToJpegs(pngs, { fullChroma: true });
+    expect(batch.map(b => b?.length ?? 0).every(n => n > 0)).toBe(true);
+    pngs.forEach((p, i) => expect(batch[i]?.equals(pngToJpeg(p, { fullChroma: true }) as Buffer)).toBe(true));
   });
 });

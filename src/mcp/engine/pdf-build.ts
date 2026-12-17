@@ -14,7 +14,7 @@ import { serializeSVGElement } from './svg-export';
 import { extractVectorTextCandidates, type VectorTextRun } from '../../export/pdf-vector-text';
 import { PX2PT, drawVectorRun, type PdfTextDoc } from '../../export/pdf-draw';
 import { pickFont, fontFileBase64, type FontPick } from './pdf-fonts';
-import { pngToJpeg, sofBeforeHuffman } from './asset-jpeg';
+import { pngsToJpegs, sofBeforeHuffman } from './asset-jpeg';
 import { bytesKey, cacheGet, cachePut } from '../../utils/raster-cache';
 
 /** Minimal slice of the jsPDF surface the builder touches (draw + raster). */
@@ -58,10 +58,10 @@ export function pdfRasterJob(prep: PreparedPdfPage, scale: number, projectDir?: 
 /**
  * Lay a prepared page into `pdf`: its raster, then its text as real glyphs.
  * `registered` tracks fonts already embedded so each TTF is added once.
- * Returns the number of vector text runs drawn.
+ * `jpg`: the raster's JPEG when already encoded (pageJpegs). Returns the number of vector text runs drawn.
  */
-export function finishVectorPdfPage(pdf: PdfDoc, prep: PreparedPdfPage, png: Buffer, registered: Set<string>): number {
-  const img = pageImage(png);
+export function finishVectorPdfPage(pdf: PdfDoc, prep: PreparedPdfPage, png: Buffer, registered: Set<string>, jpg?: Buffer | null): number {
+  const img = jpg === undefined ? pageImage(png) : pageImage(png, jpg);
   pdf.addImage(img.uri, img.fmt, 0, 0, prep.width * PX2PT, prep.height * PX2PT, undefined, 'FAST');
   for (const { run, pick } of prep.draw) {
     if (!registered.has(pick.alias)) {
@@ -94,16 +94,25 @@ export function addVectorPdfPage(
  * and soft shadows defeat PNG (a grained 1080×1350 page at 2× was ~4.7 MB, a
  * 7-page carousel 33 MB); a flat page stays lossless PNG when that is smaller.
  * The raster sits on an opaque white background, so JPEG loses no alpha.
+ * `jpg` is the page's JPEG when the caller encoded it already (pageJpegs).
  */
-export function pageImage(png: Buffer): { uri: string; fmt: 'PNG' | 'JPEG' } {
-  // The same page raster re-encodes to the same JPEG: keep it beside the raster cache.
-  const key = bytesKey(png, 'pdf-page-jpeg-444-q2');
-  let jpg = cacheGet(key, 'jpg');
-  if (!jpg) {
-    const raw = pngToJpeg(png, { fullChroma: true });
-    jpg = raw ? sofBeforeHuffman(raw) : null;
-    if (jpg) cachePut(key, jpg, 'jpg');
-  }
+export function pageImage(png: Buffer, jpg: Buffer | null = pageJpegs([png])[0] ?? null): { uri: string; fmt: 'PNG' | 'JPEG' } {
   if (jpg && jpg.length < png.length) return { uri: `data:image/jpeg;base64,${jpg.toString('base64')}`, fmt: 'JPEG' };
   return { uri: `data:image/png;base64,${png.toString('base64')}`, fmt: 'PNG' };
+}
+
+/** Every page raster's JPEG (null where encoding failed): cached by raster, misses encoded together. */
+export function pageJpegs(pngs: Buffer[]): Array<Buffer | null> {
+  // The same page raster re-encodes to the same JPEG: keep it beside the raster cache.
+  const keys = pngs.map(p => bytesKey(p, 'pdf-page-jpeg-444-q2'));
+  const out: Array<Buffer | null> = keys.map(k => cacheGet(k, 'jpg'));
+  const miss = out.map((j, i) => (j ? -1 : i)).filter(i => i >= 0);
+  const made = pngsToJpegs(miss.map(i => pngs[i] as Buffer), { fullChroma: true });
+  miss.forEach((i, n) => {
+    const raw = made[n];
+    const jpg = raw ? sofBeforeHuffman(raw) : null;
+    if (jpg) cachePut(keys[i] as string, jpg, 'jpg');
+    out[i] = jpg;
+  });
+  return out;
 }
