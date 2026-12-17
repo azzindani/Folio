@@ -8,7 +8,7 @@
 // paths, unbundled fonts) is simply left in the raster — never worse than the
 // old all-raster PDF.
 
-import { rasterize } from '../../utils/resvg-isolate';
+import { rasterize, type RasterJob } from '../../utils/resvg-isolate';
 import { resvgFontOption } from './fonts';
 import { serializeSVGElement } from './svg-export';
 import { extractVectorTextCandidates, type VectorTextRun } from '../../export/pdf-vector-text';
@@ -28,10 +28,54 @@ export interface PdfPageInput {
   height: number;
 }
 
+/** A page split for the PDF: the SVG left for the raster + the text drawn as glyphs. */
+export interface PreparedPdfPage {
+  /** Serialized SVG with the vectorized text removed (the raster must not paint it twice). */
+  svg: string;
+  draw: { run: VectorTextRun; pick: FontPick }[];
+  width: number;
+  height: number;
+}
+
+/** Pick the text to vectorize and strip it from the live SVG (mutates `page.svg`). */
+export function prepareVectorPdfPage(page: PdfPageInput, projectDir?: string): PreparedPdfPage {
+  const draw: { run: VectorTextRun; pick: FontPick }[] = [];
+  for (const cand of extractVectorTextCandidates(page.svg)) {
+    const picks = cand.runs.map(r => pickFont(r.family, r.weight, projectDir));
+    if (picks.some(p => p === null)) continue; // unbundled font → keep in raster
+    cand.el.remove();
+    cand.runs.forEach((run, i) => draw.push({ run, pick: picks[i] as FontPick }));
+  }
+  return { svg: serializeSVGElement(page.svg), draw, width: page.width, height: page.height };
+}
+
+/** The resvg job that rasterizes a prepared page at `scale`. */
+export function pdfRasterJob(prep: PreparedPdfPage, scale: number, projectDir?: string): RasterJob {
+  return { svg: prep.svg, opts: { fitTo: { mode: 'zoom', value: scale }, background: 'rgba(255,255,255,1)', font: resvgFontOption(projectDir) } };
+}
+
 /**
- * Render one page into `pdf` as a vector-text PDF. `registered` tracks fonts
- * already embedded in this document so each TTF is added once. Returns the
- * number of vector text runs drawn (0 ⇒ fully raster, e.g. a chart-only page).
+ * Lay a prepared page into `pdf`: its raster, then its text as real glyphs.
+ * `registered` tracks fonts already embedded so each TTF is added once.
+ * Returns the number of vector text runs drawn.
+ */
+export function finishVectorPdfPage(pdf: PdfDoc, prep: PreparedPdfPage, png: Buffer, registered: Set<string>): number {
+  const img = pageImage(png);
+  pdf.addImage(img.uri, img.fmt, 0, 0, prep.width * PX2PT, prep.height * PX2PT, undefined, 'FAST');
+  for (const { run, pick } of prep.draw) {
+    if (!registered.has(pick.alias)) {
+      pdf.addFileToVFS(pick.file, fontFileBase64(pick.file));
+      pdf.addFont(pick.file, pick.alias, 'normal');
+      registered.add(pick.alias);
+    }
+    drawVectorRun(pdf, run, pick);
+  }
+  return prep.draw.length;
+}
+
+/**
+ * Render one page into `pdf` as a vector-text PDF (prepare → raster → finish).
+ * Returns the number of vector text runs drawn (0 ⇒ fully raster).
  */
 export function addVectorPdfPage(
   pdf: PdfDoc,
@@ -40,36 +84,8 @@ export function addVectorPdfPage(
   registered: Set<string>,
   projectDir?: string,
 ): number {
-  const svgEl = page.svg;
-
-  // Decide which text to vectorize; strip those nodes so the raster doesn't
-  // paint them too (double text / fuzzy ghosting otherwise).
-  const draw: { run: VectorTextRun; pick: FontPick }[] = [];
-  for (const cand of extractVectorTextCandidates(svgEl)) {
-    const picks = cand.runs.map(r => pickFont(r.family, r.weight, projectDir));
-    if (picks.some(p => p === null)) continue; // unbundled font → keep in raster
-    cand.el.remove();
-    cand.runs.forEach((run, i) => draw.push({ run, pick: picks[i] as FontPick }));
-  }
-
-  const stripped = serializeSVGElement(svgEl);
-  const png = rasterize({ svg: stripped, opts: { fitTo: { mode: 'zoom', value: scale }, background: 'rgba(255,255,255,1)', font: resvgFontOption(projectDir) } }).png;
-
-  const wPt = page.width * PX2PT;
-  const hPt = page.height * PX2PT;
-  const img = pageImage(png);
-  pdf.addImage(img.uri, img.fmt, 0, 0, wPt, hPt, undefined, 'FAST');
-
-  for (const { run, pick } of draw) {
-    if (!registered.has(pick.alias)) {
-      pdf.addFileToVFS(pick.file, fontFileBase64(pick.file));
-      pdf.addFont(pick.file, pick.alias, 'normal');
-      registered.add(pick.alias);
-    }
-    drawVectorRun(pdf, run, pick);
-  }
-
-  return draw.length;
+  const prep = prepareVectorPdfPage(page, projectDir);
+  return finishVectorPdfPage(pdf, prep, rasterize(pdfRasterJob(prep, scale, projectDir)).png, registered);
 }
 
 /**

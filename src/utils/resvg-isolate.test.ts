@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'child_process';
-import { rasterize, rasterizeSync, renderInProcess, RasterWorker, RasterCrash } from './resvg-isolate';
+import { rasterize, rasterizeSync, rasterizeParallelSync, renderInProcess, RasterWorker, RasterCrash } from './resvg-isolate';
 
 // The child runs as TypeScript, so it needs bun — the server's own runtime. Node
 // (CI) skips the child tests; the deploy check drives them on the live server.
@@ -51,5 +51,26 @@ describe.skipIf(!hasBun)('rasterize in a child process', () => {
     await expect(worker.render({ svg: ABORT })).rejects.toBeInstanceOf(RasterCrash);
     expect((await worker.render({ svg: SQUARE })).width).toBe(40);
     worker.close();
+  }, 30_000);
+});
+
+describe('rasterizeParallelSync', () => {
+  const svgOf = (w: number): string => SQUARE.replace('width="40"', `width="${w}"`);
+
+  it('in-process (node) answers every job in order, an error in its own slot', () => {
+    const out = rasterizeParallelSync([{ svg: svgOf(40) }, { svg: '<svg' }, { svg: svgOf(50) }], 3, { isolate: false });
+    expect(out.map(r => (r instanceof Error ? 'err' : r.width))).toEqual([40, 'err', 50]);
+  });
+
+  it.skipIf(!hasBun)('several workers keep job order; an abort fails only its own job', () => {
+    const jobs = [40, 41, 42, 43, 44].map(w => ({ svg: svgOf(w) }));
+    jobs.splice(2, 0, { svg: ABORT });
+    const out = rasterizeParallelSync(jobs, 3, BUN);
+    expect(out.length).toBe(6);
+    expect(out.filter(r => r instanceof RasterCrash).length).toBeLessThanOrEqual(2);
+    expect(out[0]).not.toBeInstanceOf(Error);
+    expect((out[0] as { width: number }).width).toBe(40);
+    expect((out[1] as { width: number }).width).toBe(41);
+    expect(out[2]).toBeInstanceOf(RasterCrash);
   }, 30_000);
 });

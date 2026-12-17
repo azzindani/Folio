@@ -1,5 +1,6 @@
 // Folio MCP engine — export/diagnose/render/align/template/component tools. Split from engine.ts; verbatim bodies.
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import type { DesignSpec, Layer, Page, ComponentSpec } from '../schema/types';
 import type { ToolResult } from './types';
@@ -28,7 +29,8 @@ import { exportKey, findReusable, recordExport } from './engine/export-receipt';
 
 import { renderToSVGString, renderToSVGElement, serializeSVGElement } from './engine/svg-export';
 import { resolveImageAssets } from './engine/asset-resolve';
-import { addVectorPdfPage, type PdfDoc } from './engine/pdf-build';
+import { prepareVectorPdfPage, pdfRasterJob, finishVectorPdfPage, type PdfDoc, type PreparedPdfPage } from './engine/pdf-build';
+import { rasterizeParallelSync } from '../utils/resvg-isolate';
 import { buildPptx, type PptxSlide } from '../export/pptx-export';
 import { extractPptxTexts } from '../export/pptx-text-extract';
 import { reviewLayout, type PageLayout } from './engine/layout-review';
@@ -287,30 +289,42 @@ export function exportDesign(args: { design_path: string; format: string; output
       // response names it, so the fix is one patch_design away instead of a
       // full re-export.
       const failedPages: { page: number; error: string }[] = [];
-      sheetSpecs.forEach((s, i) => {
-        const W = spec.document.width, H = spec.document.height;
+      // 1 · prepare every page (sync DOM work); 2 · rasterize them together on
+      // up to 3 renderer processes; 3 · lay them into the PDF in page order.
+      const W = spec.document.width, H = spec.document.height;
+      const prepared = sheetSpecs.map((s, i): PreparedPdfPage | null => {
         try {
           // Render to a LIVE element (not a string) so the vector-PDF builder can
           // walk <text> nodes directly — re-parsing the string would throw on
           // markdown foreignObject HTML (not valid XML).
           const el = renderToSVGElement(s.spec, undefined, undefined, componentRegistry);
-          const w = dim(el, 'width', W);
-          const h = dim(el, 'height', H);
           for (const f of unbundledFonts(serializeSVGElement(el), projDir)) missingFonts.add(f);
-          const orient = w >= h ? 'landscape' : 'portrait';
-          if (!pdf) pdf = new jsPDF({ orientation: orient, unit: 'pt', format: [toPt(w), toPt(h)], compress: true });
-          else pdf.addPage([toPt(w), toPt(h)], orient);
-          vectorRuns += addVectorPdfPage(pdf as unknown as PdfDoc, { svg: el, width: w, height: h }, scale, registered, projDir);
-          for (const r of collectHrefRects(s.layers)) {
-            pdf.link(toPt(r.x), toPt(r.y), toPt(r.w), toPt(r.h), { url: r.href });
-          }
+          return prepareVectorPdfPage({ svg: el, width: dim(el, 'width', W), height: dim(el, 'height', H) }, projDir);
         } catch (pageErr) {
           failedPages.push({ page: i + 1, error: (pageErr as Error).message });
-          const orient = W >= H ? 'landscape' : 'portrait';
-          if (!pdf) pdf = new jsPDF({ orientation: orient, unit: 'pt', format: [toPt(W), toPt(H)], compress: true });
-          else pdf.addPage([toPt(W), toPt(H)], orient);
+          return null;
         }
       });
+      const live = prepared.filter((x): x is PreparedPdfPage => x !== null);
+      const rasters = rasterizeParallelSync(live.map(x => pdfRasterJob(x, scale, projDir)), Math.min(3, Math.max(1, os.cpus().length - 1)));
+      const rasterOf = new Map(live.map((x, n) => [x, rasters[n]]));
+      prepared.forEach((prep, i) => {
+        const w = prep?.width ?? W, h = prep?.height ?? H;
+        const orient = w >= h ? 'landscape' : 'portrait';
+        if (!pdf) pdf = new jsPDF({ orientation: orient, unit: 'pt', format: [toPt(w), toPt(h)], compress: true });
+        else pdf.addPage([toPt(w), toPt(h)], orient);
+        const raster = prep ? rasterOf.get(prep) : undefined;
+        if (!prep) return; // failed to render: stays a blank sheet so page numbers hold
+        if (!raster || raster instanceof Error) {
+          failedPages.push({ page: i + 1, error: raster instanceof Error ? raster.message : 'no raster' });
+          return;
+        }
+        vectorRuns += finishVectorPdfPage(pdf as unknown as PdfDoc, prep, raster.png, registered);
+        for (const r of collectHrefRects(sheetSpecs[i]?.layers ?? [])) {
+          pdf.link(toPt(r.x), toPt(r.y), toPt(r.w), toPt(r.h), { url: r.href });
+        }
+      });
+      failedPages.sort((x, y) => x.page - y.page);
       if (failedPages.length === sheetSpecs.length) {
         return errResult(op, `PDF render failed on every page — first error: ${failedPages[0].error}`, 'Try format="png" or "svg" to isolate; PDF = resvg raster + jsPDF vector text.', progress);
       }

@@ -13,6 +13,8 @@
  */
 
 import { spawn, spawnSync, type ChildProcess } from 'child_process';
+import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import type { ResvgRenderOptions } from '@resvg/resvg-js';
 import { narrowFonts } from './font-narrow';
@@ -99,6 +101,40 @@ export function rasterizeSync(jobs: RasterJob[], o: IsolateOptions = {}): Raster
     throw new RasterCrash(crashMessage(what, r.signal ?? `exit ${String(r.status)}`, String(r.stderr ?? '')));
   }
   return replies.map(x => { if (x instanceof Error) throw x; return x; });
+}
+
+/**
+ * Rasterise a batch on up to `workers` renderer processes at once, still
+ * blocking. A carousel PDF spent ~17 s per page in resvg (grain + soft shadows
+ * at 2×), one page after another on a 4-core host. Each worker gets every
+ * k-th job through a temp file; one shell starts them all and waits. A worker
+ * that dies fails only its own jobs, which come back as RasterCrash entries.
+ */
+export function rasterizeParallelSync(jobs: RasterJob[], workers: number, o: IsolateOptions = {}): Array<Raster | Error> {
+  const k = Math.max(1, Math.min(Math.floor(workers), jobs.length));
+  if (k <= 1 || !(o.isolate ?? isolationDefault())) {
+    return jobs.map(j => { try { return rasterizeSync([j], o)[0] as Raster; } catch (e) { return e as Error; } });
+  }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'folio-raster-'));
+  try {
+    const groups = Array.from({ length: k }, (_, g) => jobs.map((_, i) => i).filter(i => i % k === g));
+    groups.forEach((idx, g) => fs.writeFileSync(path.join(dir, `in${g}`), Buffer.concat(idx.map(i => frameRequest(jobs[i] as RasterJob)))));
+    const script = 'i=0; while [ "$i" -lt "$3" ]; do "$1" "$2" < "$4/in$i" > "$4/out$i" 2> "$4/err$i" & i=$((i+1)); done; wait';
+    const r = spawnSync('sh', ['-c', script, 'sh', o.runtime ?? process.execPath, CHILD_SCRIPT, String(k), dir]);
+    if (r.error) throw r.error;
+    const out: Array<Raster | Error> = new Array(jobs.length);
+    groups.forEach((idx, g) => {
+      const outFile = path.join(dir, `out${g}`);
+      const { replies } = readReplies(fs.existsSync(outFile) ? fs.readFileSync(outFile) : EMPTY);
+      const err = fs.existsSync(path.join(dir, `err${g}`)) ? fs.readFileSync(path.join(dir, `err${g}`), 'utf8') : '';
+      idx.forEach((jobAt, n) => {
+        out[jobAt] = replies[n] ?? new RasterCrash(crashMessage(`image ${jobAt + 1} of ${jobs.length}`, 'worker exited early', err));
+      });
+    });
+    return out;
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /** One image — the common case. */
