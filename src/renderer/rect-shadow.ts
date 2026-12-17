@@ -3,12 +3,12 @@
  *
  * A Gaussian-blurred rectangle is separable: its alpha at (x, y) is the product
  * of a horizontal falloff and a vertical one, each a difference of two error
- * functions. So a shadow is one rect filled with a horizontal gradient that
- * samples the x falloff, masked by a vertical gradient that samples the y
- * falloff. Same pixels as feDropShadow's blur (to the gradient sampling, a
- * fraction of a percent), none of its cost: on a carousel page with nine
- * stacked sheet shadows the blur filters were 5.5 s of 6.4 s in resvg at 2×
- * (measured 2026-12-17), and the browser paid for them on every repaint.
+ * functions. Away from the corners one of the two is 1, so the edges are plain
+ * gradient strips; only the corners need the product, drawn as tiny images.
+ * Same pixels as feDropShadow's blur (within a couple of levels), none of its
+ * cost: on a carousel page with stacked sheet shadows the blur filters were
+ * 5.5 s of 6.4 s in resvg at 2× (measured 2026-12-17). A gradient × mask form
+ * was tried first; resvg gives every mask a full-canvas buffer, 0.12 s each.
  *
  * Only shadows the exact form covers are taken: an opaque solid fill, no
  * stroke, no blur of the shape itself, and a corner radius no larger than the
@@ -17,6 +17,7 @@
  */
 import type { Effects, Shadow } from '../schema/types';
 import { createSVGElement, defIdFor, appendDefOnce, getOrCreateDefs } from './svg-utils';
+import { tinyPngUri } from './tiny-png';
 
 /** Abramowitz–Stegun 7.1.26: |error| < 1.5e-7. */
 export function erf(x: number): number {
@@ -82,9 +83,24 @@ export function splitRectShadows(i: RectShadowInput): { exact: Shadow[]; rest: S
   return { exact, rest };
 }
 
+/** A run of one axis: an edge (falloff varies) or the middle (falloff ≈ 1, > 3σ from both edges). */
+interface Zone { a: number; b: number; mid: boolean }
+
+function zones(e0: number, e1: number, s: number): Zone[] {
+  const lo = e0 - 3 * s, hi = e1 + 3 * s;
+  if (e1 - e0 <= 6 * s) return [{ a: lo, b: hi, mid: false }];
+  return [{ a: lo, b: e0 + 3 * s, mid: false }, { a: e0 + 3 * s, b: e1 - 3 * s, mid: true }, { a: e1 - 3 * s, b: hi, mid: false }];
+}
+
+/** Samples per image axis: σ/3 apart (the falloff is smooth; bicubic scaling fills in), capped. */
+const samples = (len: number, s: number): number => Math.max(2, Math.min(64, Math.ceil(len / (s / 3))));
+
 /**
- * One element per shadow, in paint order (the first listed shadow painted last,
- * nearest the shape — as feDropShadow stacks them).
+ * One <g> per shadow, in paint order (the first listed shadow painted last,
+ * nearest the shape — as feDropShadow stacks them). Each shadow is a 9-patch:
+ * a solid middle, edge strips filled with the exact 1-D falloff as a gradient,
+ * and corners (where both falloffs vary) as tiny images of their product.
+ * No mask and no filter: resvg gives each of those a full-canvas buffer.
  */
 export function drawRectShadows(svg: SVGSVGElement, box: { x: number; y: number; w: number; h: number }, shadows: Shadow[]): SVGElement[] {
   const defs = getOrCreateDefs(svg);
@@ -95,21 +111,43 @@ export function drawRectShadows(svg: SVGSVGElement, box: { x: number; y: number;
     const y0 = box.y + sh.y - sp, y1 = box.y + box.h + sh.y + sp;
     const rgb = `rgb(${c.r},${c.g},${c.b})`;
     const s = sh.blur / 2;
-    if (s < 0.25) {
-      return createSVGElement('rect', { x: n4(x0), y: n4(y0), width: n4(x1 - x0), height: n4(y1 - y0), fill: rgb, 'fill-opacity': n4(c.a) });
+    const rect = (a: Record<string, string>): SVGElement => createSVGElement('rect', a);
+    if (s < 0.25) return rect({ x: n4(x0), y: n4(y0), width: n4(x1 - x0), height: n4(y1 - y0), fill: rgb, 'fill-opacity': n4(c.a) });
+    const g = createSVGElement('g', {});
+    const grad = (axis: 'x' | 'y'): string => {
+      const [e0, e1] = axis === 'x' ? [x0, x1] : [y0, y1];
+      const id = defIdFor(`rs${axis}`, { e0, e1, s, rgb, a: c.a });
+      const ends = axis === 'x' ? { x1: n4(e0 - 3 * s), y1: '0', x2: n4(e1 + 3 * s), y2: '0' } : { x1: '0', y1: n4(e0 - 3 * s), x2: '0', y2: n4(e1 + 3 * s) };
+      const el = createSVGElement('linearGradient', { id, gradientUnits: 'userSpaceOnUse', ...ends });
+      for (const st of stops(e0, e1, s)) el.appendChild(createSVGElement('stop', { offset: n4(st.at), 'stop-color': rgb, 'stop-opacity': n4(c.a * st.v) }));
+      appendDefOnce(defs, el);
+      return `url(#${id})`;
+    };
+    for (const zy of zones(y0, y1, s)) {
+      for (const zx of zones(x0, x1, s)) {
+        const at = { x: n4(zx.a), y: n4(zy.a), width: n4(zx.b - zx.a), height: n4(zy.b - zy.a) };
+        if (zx.mid && zy.mid) g.appendChild(rect({ ...at, fill: rgb, 'fill-opacity': n4(c.a) }));
+        else if (zx.mid) g.appendChild(rect({ ...at, fill: grad('y') }));
+        else if (zy.mid) g.appendChild(rect({ ...at, fill: grad('x') }));
+        else g.appendChild(cornerImage(at, zx, zy, { x0, x1, y0, y1, s }, c));
+      }
     }
-    const X0 = x0 - 3 * s, X1 = x1 + 3 * s, Y0 = y0 - 3 * s, Y1 = y1 + 3 * s;
-    const key = { x0, x1, y0, y1, s, rgb, a: c.a };
-    const gxId = defIdFor('rsx', key), gyId = defIdFor('rsy', key), maskId = defIdFor('rsm', key);
-    const gx = createSVGElement('linearGradient', { id: gxId, gradientUnits: 'userSpaceOnUse', x1: n4(X0), y1: '0', x2: n4(X1), y2: '0' });
-    for (const st of stops(x0, x1, s)) gx.appendChild(createSVGElement('stop', { offset: n4(st.at), 'stop-color': rgb, 'stop-opacity': n4(c.a * st.v) }));
-    const gy = createSVGElement('linearGradient', { id: gyId, gradientUnits: 'userSpaceOnUse', x1: '0', y1: n4(Y0), x2: '0', y2: n4(Y1) });
-    for (const st of stops(y0, y1, s)) gy.appendChild(createSVGElement('stop', { offset: n4(st.at), 'stop-color': '#ffffff', 'stop-opacity': n4(st.v) }));
-    const mask = createSVGElement('mask', { id: maskId, maskUnits: 'userSpaceOnUse', x: n4(X0), y: n4(Y0), width: n4(X1 - X0), height: n4(Y1 - Y0) });
-    mask.appendChild(createSVGElement('rect', { x: n4(X0), y: n4(Y0), width: n4(X1 - X0), height: n4(Y1 - Y0), fill: `url(#${gyId})` }));
-    appendDefOnce(defs, gx);
-    appendDefOnce(defs, gy);
-    appendDefOnce(defs, mask);
-    return createSVGElement('rect', { x: n4(X0), y: n4(Y0), width: n4(X1 - X0), height: n4(Y1 - Y0), fill: `url(#${gxId})`, mask: `url(#${maskId})` });
+    return g;
   });
+}
+
+/** A corner (or a whole small shadow) as an image of the two falloffs' product. */
+function cornerImage(at: Record<string, string>, zx: Zone, zy: Zone, e: { x0: number; x1: number; y0: number; y1: number; s: number }, c: Rgba): SVGElement {
+  const nx = samples(zx.b - zx.a, e.s), ny = samples(zy.b - zy.a, e.s);
+  const fx = Array.from({ length: nx }, (_, i) => falloff(zx.a + ((i + 0.5) * (zx.b - zx.a)) / nx, e.x0, e.x1, e.s));
+  const px = new Uint8Array(nx * ny * 4);
+  for (let j = 0; j < ny; j++) {
+    const fy = falloff(zy.a + ((j + 0.5) * (zy.b - zy.a)) / ny, e.y0, e.y1, e.s);
+    for (let i = 0; i < nx; i++) {
+      const o = (j * nx + i) * 4;
+      px[o] = c.r; px[o + 1] = c.g; px[o + 2] = c.b;
+      px[o + 3] = Math.round(255 * c.a * (fx[i] ?? 0) * fy);
+    }
+  }
+  return createSVGElement('image', { ...at, href: tinyPngUri(nx, ny, px), preserveAspectRatio: 'none' });
 }

@@ -62,14 +62,23 @@ describe('splitRectShadows', () => {
 });
 
 describe('drawRectShadows', () => {
-  it('emits one masked gradient rect per shadow, last listed first', () => {
+  it('emits one 9-patch per shadow — no mask, no filter — last listed first', () => {
     const svg = document.createElementNS(SVG_NS, 'svg') as SVGSVGElement;
-    const els = drawRectShadows(svg, { x: 0, y: 0, w: 100, h: 50 }, [sh({ color: '#ff0000' }), sh({ color: '#0000ff' })]);
+    const els = drawRectShadows(svg, { x: 0, y: 0, w: 200, h: 120 }, [sh({ color: '#ff0000' }), sh({ color: '#0000ff' })]);
     expect(els).toHaveLength(2);
-    expect(els[0]?.getAttribute('mask')).toMatch(/^url\(#rsm-/);
-    const id = /^url\(#(.+)\)$/.exec(els[0]?.getAttribute('fill') ?? '')?.[1] ?? '';
-    const grad = svg.querySelector(`[id="${id}"]`);
-    expect(grad?.querySelector('stop')?.getAttribute('stop-color')).toBe('rgb(0,0,255)');
+    const [blue] = els;
+    expect(blue?.children).toHaveLength(9);
+    expect(blue?.querySelectorAll('image')).toHaveLength(4);
+    expect(blue?.querySelector('rect:not([fill^="url"])')?.getAttribute('fill')).toBe('rgb(0,0,255)');
+    expect(svg.querySelector('mask, filter')).toBeNull();
+    expect(blue?.querySelector('image')?.getAttribute('href')).toMatch(/^data:image\/png;base64,/);
+  });
+
+  it('draws a shadow too small for a middle as images only', () => {
+    const svg = document.createElementNS(SVG_NS, 'svg') as SVGSVGElement;
+    const [el] = drawRectShadows(svg, { x: 0, y: 0, w: 20, h: 300 }, [sh({ blur: 20 })]);
+    expect(el?.children).toHaveLength(3);
+    expect(el?.querySelectorAll('image')).toHaveLength(2);
   });
 
   it('draws a hard shadow as a plain rect', () => {
@@ -97,7 +106,8 @@ describe('renderLayer rect — exact shadows', () => {
     expect(svg.querySelector('feDropShadow')).toBeNull();
     const shape = g.lastElementChild;
     expect(shape?.getAttribute('transform')).toBeNull();
-    expect(g.firstElementChild?.getAttribute('mask')).toMatch(/^url\(#rsm-/);
+    expect(g.firstElementChild?.tagName).toBe('g');
+    expect(svg.querySelector('mask')).toBeNull();
   });
 
   it('keeps the filter for a translucent rect', () => {
@@ -106,20 +116,35 @@ describe('renderLayer rect — exact shadows', () => {
     expect(el.getAttribute('filter')).toMatch(/^url\(#fx-/);
   });
 
-  it('paints within a few levels of the blur filter it replaces', () => {
+  it.each([
+    ['upright', {}],
+    ['rotated, off the pixel grid', { rotation: 7, x: 40.3, y: 39.7 }],
+  ] as [string, Partial<RectLayer>][])('paints within a few levels of the blur filter it replaces — %s', (_name, o) => {
     const draw = (exact: boolean): Uint8Array => {
       const svg = createSVGRoot(240, 200);
       const bg = document.createElementNS(SVG_NS, 'rect');
       for (const [k, v] of Object.entries({ width: '240', height: '200', fill: '#E8E4DC' })) bg.setAttribute(k, v);
       svg.appendChild(bg);
       // A translucent fill (0.999) forces the filter path for the reference render.
-      svg.appendChild(renderLayer(rect(exact ? {} : { fill: { type: 'solid', color: '#FFFFFF', opacity: 0.999 } }), svg));
-      return new Resvg(new XMLSerializer().serializeToString(svg)).render().pixels;
+      svg.appendChild(renderLayer(rect({ ...o, ...(exact ? {} : { fill: { type: 'solid', color: '#FFFFFF', opacity: 0.999 } }) }), svg));
+      return new Resvg(new XMLSerializer().serializeToString(svg), { fitTo: { mode: 'zoom', value: 2 } }).render().pixels;
     };
     const a = draw(true), b = draw(false);
     let max = 0, sum = 0;
     for (let i = 0; i < a.length; i++) { const d = Math.abs((a[i] ?? 0) - (b[i] ?? 0)); max = Math.max(max, d); sum += d; }
     expect(sum / a.length).toBeLessThan(0.5);
     expect(max).toBeLessThanOrEqual(8);
+  });
+
+  it('a shadow larger than its rect matches the analytic falloff (no middle: corner images only)', () => {
+    const svg = createSVGRoot(240, 200);
+    const layer = rect({ x: 100, y: 80, width: 18, height: 30, radius: 0, effects: { shadows: [sh({ x: 0, y: 0, blur: 24, color: 'rgba(0,0,0,0.5)' })] } });
+    svg.appendChild(renderLayer(layer, svg));
+    const img = new Resvg(new XMLSerializer().serializeToString(svg), { background: '#ffffff' }).render();
+    const at = (px: number, py: number): number => img.pixels[(py * img.width + px) * 4] ?? 0;
+    for (const [px, py] of [[124, 95], [136, 95], [109, 118], [124, 118], [92, 72]] as [number, number][]) {
+      const a = 0.5 * falloff(px + 0.5, 100, 118, 12) * falloff(py + 0.5, 80, 110, 12);
+      expect(Math.abs(at(px, py) - 255 * (1 - a))).toBeLessThanOrEqual(2);
+    }
   });
 });
