@@ -11,6 +11,7 @@ import { buildEmbeddedFontStyle } from './font-embed';
 import { inlineExternalImages } from './image-embed';
 // @ts-expect-error — dom-to-image-more ships no types
 import domtoimage from 'dom-to-image-more';
+import { smallerPageRaster } from './pdf-raster-pick';
 import { resolveSpec } from '../renderer/resolve-source';
 
 export type ExportFormat = 'svg' | 'png' | 'html' | 'html-animated' | 'html-report' | 'pdf';
@@ -282,14 +283,14 @@ async function exportToRasterPDF(spec: DesignSpec, options: ExportOptions): Prom
     for (let i = 0; i < spec.pages.length; i++) {
       if (i > 0) pdf.addPage([pdfW, pdfH], width >= height ? 'landscape' : 'portrait');
       const blob = await exportToPNG(spec, { ...options, pageIndex: i, scale });
-      const dataUrl = await blobToDataURL(blob);
-      pdf.addImage(dataUrl, 'PNG', 0, 0, pdfW, pdfH, undefined, 'FAST');
+      const page = await smallerPageRaster(await blobToDataURL(blob));
+      pdf.addImage(page.uri, page.fmt, 0, 0, pdfW, pdfH, undefined, 'FAST');
     }
   } else {
     // Single poster
     const blob = await exportToPNG(spec, { ...options, scale });
-    const dataUrl = await blobToDataURL(blob);
-    pdf.addImage(dataUrl, 'PNG', 0, 0, pdfW, pdfH, undefined, 'FAST');
+    const page = await smallerPageRaster(await blobToDataURL(blob));
+    pdf.addImage(page.uri, page.fmt, 0, 0, pdfW, pdfH, undefined, 'FAST');
     // Overlay selectable text + clickable link annotations aligned to the live
     // editor DOM (raster stays the visible layer). Only with a live element.
     if (options.liveElement) {

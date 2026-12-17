@@ -17,9 +17,14 @@ export function isOpaque(rgba: Uint8Array | Uint8ClampedArray): boolean {
   return true;
 }
 
-/** Encode PNG bytes as a high-quality JPEG, or null when ffmpeg is missing or fails. */
-export function pngToJpeg(png: Buffer): Buffer | null {
-  const r = spawnSync('ffmpeg', ['-v', 'error', '-f', 'png_pipe', '-i', 'pipe:0', '-q:v', '2', '-f', 'mjpeg', 'pipe:1'], {
+/**
+ * Encode PNG bytes as a high-quality JPEG, or null when ffmpeg is missing or fails.
+ * `fullChroma` keeps colour at full resolution (4:4:4) — small red or yellow
+ * marks on a page raster smear at the default 4:2:0.
+ */
+export function pngToJpeg(png: Buffer, opts: { fullChroma?: boolean } = {}): Buffer | null {
+  const chroma = opts.fullChroma ? ['-pix_fmt', 'yuvj444p'] : [];
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-f', 'png_pipe', '-i', 'pipe:0', ...chroma, '-q:v', '2', '-f', 'mjpeg', 'pipe:1'], {
     input: png, maxBuffer: 256 * 1024 * 1024,
   });
   return r.status === 0 && r.stdout && r.stdout.length > 0 ? r.stdout : null;

@@ -14,6 +14,7 @@ import { serializeSVGElement } from './svg-export';
 import { extractVectorTextCandidates, type VectorTextRun } from '../../export/pdf-vector-text';
 import { PX2PT, drawVectorRun, type PdfTextDoc } from '../../export/pdf-draw';
 import { pickFont, fontFileBase64, type FontPick } from './pdf-fonts';
+import { pngToJpeg } from './asset-jpeg';
 
 /** Minimal slice of the jsPDF surface the builder touches (draw + raster). */
 export interface PdfDoc extends PdfTextDoc {
@@ -56,7 +57,8 @@ export function addVectorPdfPage(
 
   const wPt = page.width * PX2PT;
   const hPt = page.height * PX2PT;
-  pdf.addImage(`data:image/png;base64,${png.toString('base64')}`, 'PNG', 0, 0, wPt, hPt, undefined, 'FAST');
+  const img = pageImage(png);
+  pdf.addImage(img.uri, img.fmt, 0, 0, wPt, hPt, undefined, 'FAST');
 
   for (const { run, pick } of draw) {
     if (!registered.has(pick.alias)) {
@@ -68,4 +70,16 @@ export function addVectorPdfPage(
   }
 
   return draw.length;
+}
+
+/**
+ * The page raster as the smaller of PNG and a full-chroma JPEG. Grain, photos
+ * and soft shadows defeat PNG (a grained 1080×1350 page at 2× was ~4.7 MB, a
+ * 7-page carousel 33 MB); a flat page stays lossless PNG when that is smaller.
+ * The raster sits on an opaque white background, so JPEG loses no alpha.
+ */
+export function pageImage(png: Buffer): { uri: string; fmt: 'PNG' | 'JPEG' } {
+  const jpg = pngToJpeg(png, { fullChroma: true });
+  if (jpg && jpg.length < png.length) return { uri: `data:image/jpeg;base64,${jpg.toString('base64')}`, fmt: 'JPEG' };
+  return { uri: `data:image/png;base64,${png.toString('base64')}`, fmt: 'PNG' };
 }

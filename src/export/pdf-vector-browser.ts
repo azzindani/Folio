@@ -11,6 +11,7 @@ import { loadVectorFont, type BrowserFontPick } from './pdf-fonts-browser';
 import { buildEmbeddedFontStyle } from './font-embed';
 import { inlineExternalImages } from './image-embed';
 import { checkCanvasScale } from './canvas-limit';
+import { smallerPageRaster } from './pdf-raster-pick';
 
 export interface BrowserPdfDoc extends PdfTextDoc {
   addImage(data: string, fmt: string, x: number, y: number, w: number, h: number, alias?: string, compression?: string): void;
@@ -74,8 +75,8 @@ export async function addBrowserVectorPdfPage(
     cand.runs.forEach((run, i) => draw.push({ run, pick: picks[i] as BrowserFontPick }));
   }
 
-  const dataURL = await svgToPngDataURL(svg, width, height, scale);
-  pdf.addImage(dataURL, 'PNG', 0, 0, width * PX2PT, height * PX2PT, undefined, 'FAST');
+  const page = await smallerPageRaster(await svgToPngDataURL(svg, width, height, scale));
+  pdf.addImage(page.uri, page.fmt, 0, 0, width * PX2PT, height * PX2PT, undefined, 'FAST');
   for (const { run, pick } of draw) drawVectorRun(pdf, run, pick);
   return draw.length;
 }
