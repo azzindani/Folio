@@ -5,6 +5,7 @@ import { resolveAssetUrl } from './render-context';
 
 import { applyFill, resolveColorOrGradient, type FillResult } from './fill-renderer';
 import { splitRectShadows, drawRectShadows } from './rect-shadow';
+import { canTileGrain, grainFill } from './grain-tile';
 import { applyEffects } from './effects-renderer';
 import { drawRichText } from './rich-text';
 import { cssFontFamily } from './css-font-family';
@@ -93,7 +94,14 @@ export function renderRect(layer: RectLayer, svg: SVGSVGElement): SVGElement {
   const split = layer.effects
     ? splitRectShadows({ fill: fillResult?.fill, fillOpacity: fillResult?.opacity, stroked: Boolean(sn), radius: layer.radius, effects: layer.effects })
     : null;
-  if (layer.effects) applyEffects(el, split?.exact.length ? { ...layer.effects, shadows: split.rest } : layer.effects, svg, layer);
+  let fx = layer.effects && split?.exact.length ? { ...layer.effects, shadows: split.rest } : layer.effects;
+  // Grain over a solid colour is one seamless tile, not per-pixel noise (grain-tile.ts).
+  // An animated fill would override the pattern, so those keep the filter.
+  if (fx && fillResult && !layer.animation && canTileGrain({ fill: fillResult.fill, fillOpacity: fillResult.opacity, stroked: Boolean(sn), effects: fx })) {
+    el.setAttribute('fill', grainFill(svg, fillResult.fill, fx.grain ?? 0));
+    fx = { ...fx, grain: undefined };
+  }
+  if (fx) applyEffects(el, fx, svg, layer);
 
   const out = withFillExtras(el, fillResult, layer.id);
   if (!split?.exact.length) return out;
