@@ -75,7 +75,7 @@ export function renderQRCode(layer: QRCodeLayer, _svg: SVGSVGElement): SVGElemen
     }
   }
 
-  if (layer.effects) applyEffects(g, layer.effects, _svg);
+  if (layer.effects) applyEffects(g, layer.effects, _svg, layer);
   return g;
 }
 

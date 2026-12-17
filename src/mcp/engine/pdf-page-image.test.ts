@@ -3,6 +3,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const jpegOut: { buf: Buffer | null } = { buf: null };
 vi.mock('./asset-jpeg', () => ({ pngToJpeg: vi.fn(() => jpegOut.buf), sofBeforeHuffman: (b: Buffer) => b }));
 
+vi.mock('../../utils/raster-cache', () => ({ bytesKey: () => 'k', cacheGet: () => null, cachePut: () => undefined }));
+
 import { pageImage } from './pdf-build';
 import { pngToJpeg } from './asset-jpeg';
 

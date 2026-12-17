@@ -15,6 +15,7 @@ import { extractVectorTextCandidates, type VectorTextRun } from '../../export/pd
 import { PX2PT, drawVectorRun, type PdfTextDoc } from '../../export/pdf-draw';
 import { pickFont, fontFileBase64, type FontPick } from './pdf-fonts';
 import { pngToJpeg, sofBeforeHuffman } from './asset-jpeg';
+import { bytesKey, cacheGet, cachePut } from '../../utils/raster-cache';
 
 /** Minimal slice of the jsPDF surface the builder touches (draw + raster). */
 export interface PdfDoc extends PdfTextDoc {
@@ -95,8 +96,14 @@ export function addVectorPdfPage(
  * The raster sits on an opaque white background, so JPEG loses no alpha.
  */
 export function pageImage(png: Buffer): { uri: string; fmt: 'PNG' | 'JPEG' } {
-  const raw = pngToJpeg(png, { fullChroma: true });
-  const jpg = raw ? sofBeforeHuffman(raw) : null;
+  // The same page raster re-encodes to the same JPEG: keep it beside the raster cache.
+  const key = bytesKey(png, 'pdf-page-jpeg-444-q2');
+  let jpg = cacheGet(key, 'jpg');
+  if (!jpg) {
+    const raw = pngToJpeg(png, { fullChroma: true });
+    jpg = raw ? sofBeforeHuffman(raw) : null;
+    if (jpg) cachePut(key, jpg, 'jpg');
+  }
   if (jpg && jpg.length < png.length) return { uri: `data:image/jpeg;base64,${jpg.toString('base64')}`, fmt: 'JPEG' };
   return { uri: `data:image/png;base64,${png.toString('base64')}`, fmt: 'PNG' };
 }

@@ -18,10 +18,15 @@ import * as os from 'os';
 import * as path from 'path';
 import type { ResvgRenderOptions } from '@resvg/resvg-js';
 import { narrowFonts } from './font-narrow';
+import { cacheGet, cachePut, pngSize, rasterKey } from './raster-cache';
 
 export type Want = 'png' | 'pixels' | 'both';
 export interface Raster { width: number; height: number; png: Buffer; pixels: Buffer }
-export interface RasterJob { svg: string; opts?: ResvgRenderOptions; want?: Want }
+export interface RasterJob {
+  svg: string; opts?: ResvgRenderOptions; want?: Want;
+  /** Cache a 'pixels' job too (PNG jobs always are). For small repeat renders such as the layout review — never video frames. */
+  cache?: boolean;
+}
 /** `runtime` is the executable that runs the child (default: this process's own). */
 export interface IsolateOptions { isolate?: boolean; runtime?: string }
 
@@ -89,15 +94,63 @@ export function crashMessage(what: string, how: string, stderr: string): string 
   return `The renderer process died on ${what} (${how}) — this render failed; the server is unaffected.${tail ? ` resvg said: ${tail}` : ''}`;
 }
 
-/** Rasterise a batch, blocking as resvg itself does — in one child process when isolated. */
+/** Which cache entry a job maps to: PNG jobs always; pixel jobs only when they opt in. */
+function slotOf(j: RasterJob): { key: string; ext: 'png' | 'rgba' } | null {
+  const want = j.want ?? 'png';
+  if (want === 'png') return { key: rasterKey(j.svg, j.opts), ext: 'png' };
+  if (want === 'pixels' && j.cache) return { key: rasterKey(j.svg, j.opts), ext: 'rgba' };
+  return null;
+}
+
+/** A cache entry as a Raster: a PNG, or raw RGBA behind an 8-byte width/height header. */
+function fromCache(bytes: Buffer, ext: 'png' | 'rgba'): Raster {
+  if (ext === 'rgba') return { width: bytes.readUInt32LE(0), height: bytes.readUInt32LE(4), png: EMPTY, pixels: bytes.subarray(8) };
+  const size = pngSize(bytes) ?? { width: 0, height: 0 };
+  return { ...size, png: bytes, pixels: EMPTY };
+}
+
+function toCache(r: Raster, ext: 'png' | 'rgba'): Buffer {
+  if (ext === 'png') return r.png;
+  const head = Buffer.alloc(8);
+  head.writeUInt32LE(r.width, 0);
+  head.writeUInt32LE(r.height, 4);
+  return Buffer.concat([head, r.pixels]);
+}
+
+/**
+ * Serve what the raster cache already holds, render only the rest with
+ * `render`, store the new PNGs, and answer in job order.
+ */
+function withCache<T extends Raster | Error>(jobs: RasterJob[], render: (miss: RasterJob[], at: number[]) => T[]): Array<T | Raster> {
+  const keys = jobs.map(slotOf);
+  const out: Array<T | Raster | undefined> = keys.map(k => { const b = k ? cacheGet(k.key, k.ext) : null; return b && k ? fromCache(b, k.ext) : undefined; });
+  const missAt = out.map((r, i) => (r ? -1 : i)).filter(i => i >= 0);
+  if (missAt.length) {
+    const fresh = render(missAt.map(i => jobs[i] as RasterJob), missAt);
+    missAt.forEach((i, n) => {
+      const r = fresh[n] as T;
+      out[i] = r;
+      const k = keys[i];
+      if (k && !(r instanceof Error)) cachePut(k.key, toCache(r, k.ext), k.ext);
+    });
+  }
+  return out as Array<T | Raster>;
+}
+
+/** Rasterise a batch, blocking as resvg itself does — in one child process when isolated. Cached by content. */
 export function rasterizeSync(jobs: RasterJob[], o: IsolateOptions = {}): Raster[] {
+  return withCache(jobs, (miss, at) => rasterizeUncached(miss, o, at, jobs.length)) as Raster[];
+}
+
+/** `at`/`total` place these jobs in the caller's batch, so a crash names the image the caller asked for. */
+function rasterizeUncached(jobs: RasterJob[], o: IsolateOptions, at?: number[], total = jobs.length): Raster[] {
   if (jobs.length === 0) return [];
   if (!(o.isolate ?? isolationDefault())) return jobs.map(renderInProcess);
   const r = spawnSync(o.runtime ?? process.execPath, [CHILD_SCRIPT], { input: Buffer.concat(jobs.map(frameRequest)), maxBuffer: 2 ** 31 - 1 });
   if (r.error) throw r.error;
   const { replies } = readReplies(r.stdout ?? EMPTY);
   if (replies.length < jobs.length) {
-    const what = jobs.length > 1 ? `image ${replies.length + 1} of ${jobs.length}` : 'this image';
+    const what = total > 1 ? `image ${(at?.[replies.length] ?? replies.length) + 1} of ${total}` : 'this image';
     throw new RasterCrash(crashMessage(what, r.signal ?? `exit ${String(r.status)}`, String(r.stderr ?? '')));
   }
   return replies.map(x => { if (x instanceof Error) throw x; return x; });
@@ -111,9 +164,13 @@ export function rasterizeSync(jobs: RasterJob[], o: IsolateOptions = {}): Raster
  * that dies fails only its own jobs, which come back as RasterCrash entries.
  */
 export function rasterizeParallelSync(jobs: RasterJob[], workers: number, o: IsolateOptions = {}): Array<Raster | Error> {
+  return withCache(jobs, miss => parallelUncached(miss, workers, o));
+}
+
+function parallelUncached(jobs: RasterJob[], workers: number, o: IsolateOptions): Array<Raster | Error> {
   const k = Math.max(1, Math.min(Math.floor(workers), jobs.length));
   if (k <= 1 || !(o.isolate ?? isolationDefault())) {
-    return jobs.map(j => { try { return rasterizeSync([j], o)[0] as Raster; } catch (e) { return e as Error; } });
+    return jobs.map(j => { try { return rasterizeUncached([j], o)[0] as Raster; } catch (e) { return e as Error; } });
   }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'folio-raster-'));
   try {

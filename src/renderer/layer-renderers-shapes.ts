@@ -87,7 +87,7 @@ export function renderRect(layer: RectLayer, svg: SVGSVGElement): SVGElement {
 
   applyCommonAttributes(el, layer);
 
-  if (layer.effects) applyEffects(el, layer.effects, svg);
+  if (layer.effects) applyEffects(el, layer.effects, svg, layer);
 
   return withFillExtras(el, fillResult, layer.id);
 }
@@ -115,7 +115,7 @@ export function renderCircle(layer: CircleLayer, svg: SVGSVGElement): SVGElement
   const sn = normalizeStroke(layer);
   if (sn) applyStroke(el, sn, svg);
   applyCommonAttributes(el, layer);
-  if (layer.effects) applyEffects(el, layer.effects, svg);
+  if (layer.effects) applyEffects(el, layer.effects, svg, layer);
 
   return withFillExtras(el, fillResult, layer.id);
 }
@@ -432,7 +432,7 @@ export function renderImage(layer: ImageLayer, svg: SVGSVGElement): SVGElement {
 
   if (!layer.mask && !layer.overlay && !layer.frame) {
     applyCommonAttributes(el, layer);
-    if (layer.effects) applyEffects(el, layer.effects, svg);
+    if (layer.effects) applyEffects(el, layer.effects, svg, layer);
     return el;
   }
 
@@ -470,7 +470,7 @@ export function renderImage(layer: ImageLayer, svg: SVGSVGElement): SVGElement {
     }));
   }
   applyCommonAttributes(g, layer);
-  if (layer.effects) applyEffects(g, layer.effects, svg);
+  if (layer.effects) applyEffects(g, layer.effects, svg, layer);
   return g;
 }
 
@@ -548,7 +548,7 @@ function makeImagePlaceholder(layer: ImageLayer, w: number, h: number, svg: SVGS
   g.appendChild(label);
 
   applyCommonAttributes(g, layer);
-  if (layer.effects) applyEffects(g, layer.effects, svg);
+  if (layer.effects) applyEffects(g, layer.effects, svg, layer);
   return g;
 }
 
@@ -600,7 +600,7 @@ export function renderIcon(layer: IconLayer, svg: SVGSVGElement): SVGElement {
     num.textContent = label;
     place.appendChild(num);
     applyCommonAttributes(g, layer);
-    if (layer.effects) applyEffects(g, layer.effects, svg);
+    if (layer.effects) applyEffects(g, layer.effects, svg, layer);
     return g;
   }
 
@@ -632,7 +632,7 @@ export function renderIcon(layer: IconLayer, svg: SVGSVGElement): SVGElement {
   }
 
   applyCommonAttributes(g, layer);
-  if (layer.effects) applyEffects(g, layer.effects, svg);
+  if (layer.effects) applyEffects(g, layer.effects, svg, layer);
   return g;
 }
 

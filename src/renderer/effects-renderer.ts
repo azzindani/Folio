@@ -24,10 +24,43 @@ function feFunc(tag: 'feFuncR' | 'feFuncG' | 'feFuncB', type: string, tableValue
   return createSVGElement(tag, { type, tableValues });
 }
 
+/** The layer box a filter region is sized against (unknown sizes fall back to the 40% margin). */
+export interface EffectBox { width?: unknown; height?: unknown; stroke?: unknown }
+
+/**
+ * How far, in px, the filtered result can reach past the layer: a shadow by its
+ * offset + 3σ (+ spread), a blur by 3σ. Grain and colour work stay inside, so
+ * they only keep a small margin for strokes and anti-aliasing.
+ */
+export function effectReach(effects: Effects, strokeWidth = 0): number {
+  let reach = 4 + Math.max(0, strokeWidth);
+  if (effects.blur) reach = Math.max(reach, 3 * Number(effects.blur) + strokeWidth);
+  for (const sh of effects.shadows ?? []) {
+    reach = Math.max(reach, Math.max(Math.abs(sh.x), Math.abs(sh.y)) + 1.5 * sh.blur + (sh.spread ?? 0) + strokeWidth + 2);
+  }
+  return reach;
+}
+
+/**
+ * The filter region as fractions of the bounding box. The fixed -40%/180%
+ * box made a full-page paper grain compute 3.2× the page's pixels — the
+ * single biggest raster cost measured (2026-12-17).
+ */
+function fitRegion(effects: Effects, box?: EffectBox): Record<string, string> {
+  const w = Number(box?.width), h = Number(box?.height);
+  if (!(w > 0) || !(h > 0)) return { x: '-40%', y: '-40%', width: '180%', height: '180%' };
+  const sw = typeof box?.stroke === 'object' && box.stroke !== null ? Number((box.stroke as { width?: unknown }).width) || 0 : 0;
+  const r = effectReach(effects, sw);
+  const px = Math.min(0.4, r / w), py = Math.min(0.4, r / h);
+  const pct = (v: number): string => `${Number((v * 100).toFixed(3))}%`;
+  return { x: pct(-px), y: pct(-py), width: pct(1 + 2 * px), height: pct(1 + 2 * py) };
+}
+
 export function applyEffects(
   element: SVGElement,
   effects: Effects,
   svg: SVGSVGElement,
+  box?: EffectBox,
 ): void {
   const defs = getOrCreateDefs(svg);
   const prims: SVGElement[] = [];
@@ -151,11 +184,12 @@ export function applyEffects(
   }
 
   if (prims.length > 0) {
-    const filterId = defIdFor('fx', effects);
-    // A smear reaches past the usual 40% margin: its region is measured in the layer's own units.
+    // A smear reaches past the usual margin: its region is measured in the layer's own units.
     const region = mb && mb.samples >= 2
       ? { filterUnits: 'userSpaceOnUse', ...smearBox(mb) }
-      : { x: '-40%', y: '-40%', width: '180%', height: '180%' };
+      : fitRegion(effects, box);
+    // Same effects on a different-sized layer need a different region → its own filter id.
+    const filterId = defIdFor('fx', { effects, region });
     const filter = createSVGElement('filter', {
       id: filterId, ...region,
       'color-interpolation-filters': 'sRGB',

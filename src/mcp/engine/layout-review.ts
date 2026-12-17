@@ -12,7 +12,8 @@
 import type { DesignSpec, Layer, Page } from '../../schema/types';
 import { stampScripts } from '../../scripting/script-frames';
 import { renderToSVGString } from './svg-export';
-import { rasterizeSync } from '../../utils/resvg-isolate';
+import * as os from 'os';
+import { rasterizeParallelSync } from '../../utils/resvg-isolate';
 import { resvgFontOption } from './fonts';
 import { cullUnseenClips } from '../../export/frame-cull';
 import { animationDuration } from '../../export/gif-frames';
@@ -290,12 +291,14 @@ export function measureEntries(spec: DesignSpec, entries: Entry[], projectDir: s
   // Four renders each: the page and its ground to measure space; the page
   // again, finer, with its glyph mask, to read the text as seen (layout-legibility).
   const legOpts = { ...opts, fitTo: { mode: 'zoom' as const, value: LEGIBILITY_EDGE / Math.max(W, H) } };
-  const rasters = rasterizeSync(entries.flatMap((e, i) => [
-    { svg: svgOf(e.layers), opts, want: 'pixels' as const },
-    { svg: svgOf(grounds[i] ?? []), opts, want: 'pixels' as const },
-    { svg: svgOf(e.legible === false ? [] : e.layers), opts: legOpts, want: 'pixels' as const },
-    { svg: svgOf(e.legible === false ? [] : textMask(e.layers)), opts: legOpts, want: 'pixels' as const },
-  ]));
+  // Cached by content and spread over up to 3 renderers: an unchanged page is
+  // never measured twice, and a 7-page carousel no longer renders 28 in a row.
+  const rasters = rasterizeParallelSync(entries.flatMap((e, i) => [
+    { svg: svgOf(e.layers), opts, want: 'pixels' as const, cache: true },
+    { svg: svgOf(grounds[i] ?? []), opts, want: 'pixels' as const, cache: true },
+    { svg: svgOf(e.legible === false ? [] : e.layers), opts: legOpts, want: 'pixels' as const, cache: true },
+    { svg: svgOf(e.legible === false ? [] : textMask(e.layers)), opts: legOpts, want: 'pixels' as const, cache: true },
+  ]), Math.min(3, Math.max(1, os.cpus().length - 1))).map(r => (r instanceof Error ? undefined : r));
   return entries.map((e, i) => {
     const full = rasters[i * 4], ground = rasters[i * 4 + 1], fine = rasters[i * 4 + 2], mask = rasters[i * 4 + 3];
     if (!full || !ground || full.width !== ground.width || full.height !== ground.height) {
