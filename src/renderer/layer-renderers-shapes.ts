@@ -4,6 +4,7 @@ import { createSVGElement, getOrCreateDefs, defIdFor, appendDefOnce } from './sv
 import { resolveAssetUrl } from './render-context';
 
 import { applyFill, resolveColorOrGradient, type FillResult } from './fill-renderer';
+import { splitRectShadows, drawRectShadows } from './rect-shadow';
 import { applyEffects } from './effects-renderer';
 import { drawRichText } from './rich-text';
 import { cssFontFamily } from './css-font-family';
@@ -87,9 +88,29 @@ export function renderRect(layer: RectLayer, svg: SVGSVGElement): SVGElement {
 
   applyCommonAttributes(el, layer);
 
-  if (layer.effects) applyEffects(el, layer.effects, svg, layer);
+  // Soft shadows of a plain rect are drawn exactly as gradients (rect-shadow.ts) —
+  // the blur filter was most of a page's raster time. The rest stay in the filter.
+  const split = layer.effects
+    ? splitRectShadows({ fill: fillResult?.fill, fillOpacity: fillResult?.opacity, stroked: Boolean(sn), radius: layer.radius, effects: layer.effects })
+    : null;
+  if (layer.effects) applyEffects(el, split?.exact.length ? { ...layer.effects, shadows: split.rest } : layer.effects, svg, layer);
 
-  return withFillExtras(el, fillResult, layer.id);
+  const out = withFillExtras(el, fillResult, layer.id);
+  if (!split?.exact.length) return out;
+  return withShadowsBehind(out, el, drawRectShadows(svg, { x, y, w, h }, split.exact), layer.id);
+}
+
+/** Shadows painted under the shape, sharing its transform, opacity and visibility. */
+function withShadowsBehind(out: SVGElement, el: SVGElement, shadows: SVGElement[], layerId: string): SVGElement {
+  const g = createSVGElement('g');
+  g.setAttribute('data-layer-id', layerId);
+  for (const a of ['transform', 'opacity', 'display']) {
+    const v = el.getAttribute(a);
+    if (v !== null) { g.setAttribute(a, v); el.removeAttribute(a); }
+  }
+  for (const sh of shadows) g.appendChild(sh);
+  g.appendChild(out);
+  return g;
 }
 
 // ── Circle ──────────────────────────────────────────────────
