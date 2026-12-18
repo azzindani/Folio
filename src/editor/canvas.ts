@@ -1,5 +1,6 @@
 // Folio editor canvas — controller: constructor, render, state sync, selection overlay, event entry.
 // Split out of canvas.ts to stay within the line budget; verbatim bodies.
+import { morphSvg } from './svg-morph';
 import { StateManager, type EditorState } from './state';
 import { renderEntry } from '../renderer/render-entry';
 import { flowGridMetrics } from '../renderer/flow-layout';
@@ -295,8 +296,13 @@ export class CanvasManager extends CanvasInteractions {
     // also take effect.
     if (!this.isPosed?.()) this.injectAnimationCSS(svg);
 
-    // Atomic swap — no blank white frame between renders
-    if (this.currentSVG && this.currentSVG.parentElement === this.svgContainer) {
+    // Mid-drag: patch the live SVG in place, so only the moved layer is
+    // restyled and repainted (svg-morph.ts). Otherwise an atomic swap — no
+    // blank white frame between renders.
+    const patch = this.state.isInteracting() && !!this.currentSVG && this.currentSVG.parentElement === this.svgContainer;
+    if (patch && this.currentSVG) {
+      morphSvg(this.currentSVG, svg);
+    } else if (this.currentSVG && this.currentSVG.parentElement === this.svgContainer) {
       // New one in first: a live script component is carried across while both are in the document.
       this.svgContainer.insertBefore(svg, this.currentSVG);
       keepScripts(this.currentSVG, svg);
@@ -305,7 +311,7 @@ export class CanvasManager extends CanvasInteractions {
       this.svgContainer.innerHTML = '';
       this.svgContainer.appendChild(svg);
     }
-    this.currentSVG = svg;
+    if (!patch) this.currentSVG = svg;
     this.paintMotionTrails();
 
     // Size viewport (flow reports grow the artboard to the computed grid height)

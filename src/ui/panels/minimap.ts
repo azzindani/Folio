@@ -22,6 +22,8 @@ export class MinimapManager {
   private mapH = 0;
   /** A change arrived while the panel had no size (hidden, e.g. on a phone): draw when it gets one. */
   private stale = true;
+  /** The panel's width as the ResizeObserver last saw it (0 while hidden) — never measured mid-update. */
+  private width = 0;
 
   constructor(container: HTMLElement, state: StateManager) {
     this.container = container;
@@ -34,7 +36,7 @@ export class MinimapManager {
       if (keys.some(k => ['zoom', 'panX', 'panY', 'design'].includes(k))) {
         this.updateViewportBox();
       }
-    });
+    }, { settled: true }); // a thumbnail need not follow every drag move
   }
 
   private build(): void {
@@ -60,7 +62,11 @@ export class MinimapManager {
     this.surface.addEventListener('mousedown', this.onDrag.bind(this));
     // Redraw when the panel first gets (or changes) a width — not by polling.
     if (typeof ResizeObserver !== 'undefined') {
-      new ResizeObserver(() => { if (this.stale && this.container.clientWidth) this.refreshThumbnail(); }).observe(this.container);
+      this.width = this.container.clientWidth; // once, at construction
+      new ResizeObserver(() => {
+        this.width = this.container.clientWidth; // layout is fresh inside the observer: no forced layout
+        if (this.stale && this.width) this.refreshThumbnail();
+      }).observe(this.container);
     }
     this.refreshThumbnail();
   }
@@ -80,7 +86,9 @@ export class MinimapManager {
     // for the whole session (1.3 s of a phone's first 2.5 s, profiled
     // 2026-12-17). Mark it stale instead; the ResizeObserver draws it once it
     // has a size.
-    const avail = this.container.clientWidth;
+    // The observed width, not clientWidth: reading layout here forced one in the
+    // middle of every page switch (81 ms on a phone, profiled 2026-12-17).
+    const avail = typeof ResizeObserver !== 'undefined' ? this.width : this.container.clientWidth;
     if (!avail) { this.stale = true; return; }
     this.stale = false;
 
@@ -125,6 +133,7 @@ export class MinimapManager {
   private updateViewportBox(): void {
     const { zoom = 1, panX = 0, panY = 0, design } = this.state.get();
     if (!design || !this.mapW) return;
+    if (typeof ResizeObserver !== 'undefined' && !this.width) return; // hidden: nothing to place
 
     const { width } = design.document;
     const scale = this.mapW / width;

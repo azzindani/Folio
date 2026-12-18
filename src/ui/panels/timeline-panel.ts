@@ -74,7 +74,7 @@ export class TimelinePanelManager {
     // keeps rediscovering.
     this.player = player ?? new MotionPlayer(state);
     this.build();
-    state.subscribe(this.onStateChange.bind(this));
+    state.subscribe(this.onStateChange.bind(this), { settled: true }); // catch up when a drag settles
     onMeasured(() => this.render());
     this.player.subscribe(s => {
       // The sampler loads after the panel: redraw once, so rows move onto the scene clock.
@@ -159,6 +159,12 @@ export class TimelinePanelManager {
     const body = this.container.querySelector<HTMLElement>('#tl-body');
     if (!body) return;
 
+    // Hidden (the phone keeps the sheet closed): draw when it opens — the
+    // ResizeObserver below redraws on the first real width. Rendering a closed
+    // sheet forced a layout on every page switch and selection (99 ms on a
+    // phone, profiled 2026-12-17).
+    if (this.resizeWatch && this.lastViewW === 0) return;
+
     const { selectedLayerIds, design, currentPageIndex } = this.state.get();
     // The AUTHORED tree: while a frame is posed, the state holds that frame.
     const authored = this.player.authoredLayers();
@@ -196,7 +202,7 @@ export class TimelinePanelManager {
     const joins = clipJoins(authored);
     this.measure(sound.unmeasured);
     // One sheet: its width is the time scale (fit, or px per ms), the rows inside position in % of it.
-    const view = Math.max(0, body.clientWidth - HEADER_W);
+    const view = this.viewPx();
     const px = trackWidth(this.duration, this.zoom, view);
     const width = this.zoom === null ? `width:100%;min-width:${HEADER_W + 40}px` : `width:${HEADER_W + px}px`;
     body.innerHTML = `<div class="tl-sheet" style="${width};--tl-w:${HEADER_W}px;--tl-p:${Math.min(1, this.scrubMs / Math.max(1, this.duration))}">`
@@ -444,7 +450,8 @@ export class TimelinePanelManager {
 
   private bodyEl(): HTMLElement | null { return this.container.querySelector<HTMLElement>('#tl-body'); }
 
-  private viewPx(): number { return Math.max(0, (this.bodyEl()?.clientWidth ?? 0) - HEADER_W); }
+  /** The sheet's track width: the observed width when there is an observer (no layout read mid-update). */
+  private viewPx(): number { return Math.max(0, (this.resizeWatch ? this.lastViewW : this.bodyEl()?.clientWidth ?? 0) - HEADER_W); }
 
   /** The time scale as drawn, px per ms. */
   private pxPerMs(): number { return trackWidth(this.duration, this.zoom, this.viewPx()) / Math.max(1, this.duration); }
@@ -494,8 +501,9 @@ export class TimelinePanelManager {
     if (typeof ResizeObserver === 'undefined') return;
     this.resizeWatch = new ResizeObserver(() => {
       if (Math.abs(body.clientWidth - this.lastViewW) < 2) return;
+      const opened = this.lastViewW === 0;
       this.lastViewW = body.clientWidth;
-      this.redrawSoon();
+      if (opened) this.render(); else this.redrawSoon(); // a sheet that just opened draws at once
     });
     this.resizeWatch.observe(body);
   }

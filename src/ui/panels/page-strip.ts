@@ -8,12 +8,16 @@ export class PageStrip {
   private container: HTMLElement;
   private state: StateManager;
   private strip!: HTMLDivElement;
+  /** The strip's height as the ResizeObserver last saw it — read here, never measured mid-update. */
+  private availH = 0;
+  /** A page's rendered thumbnail, reused while the page object and the look (theme, overlays, size) are unchanged. */
+  private thumbs = new WeakMap<Page, { look: unknown[]; w: number; h: number; svg: SVGSVGElement }>();
 
   constructor(container: HTMLElement, state: StateManager) {
     this.container = container;
     this.state = state;
     this.build();
-    this.state.subscribe(this.onStateChange.bind(this));
+    this.state.subscribe(this.onStateChange.bind(this), { settled: true }); // no live geometry: catch up when a drag settles
   }
 
   private build(): void {
@@ -30,8 +34,10 @@ export class PageStrip {
     // when the real height arrives, and again if the strip is dragged taller.
     if (typeof ResizeObserver !== 'undefined') {
       let last = 0;
+      this.availH = this.container.clientHeight; // once, at construction
       new ResizeObserver(() => {
-        const h = this.container.clientHeight;
+        const h = this.container.clientHeight; // layout is fresh inside the observer: no forced layout
+        this.availH = h;
         if (Math.abs(h - last) < 4) return;
         last = h;
         if (h > 0) this.render();
@@ -44,8 +50,12 @@ export class PageStrip {
     // overlay primitives) so thumbnails never drift from the viewport — a stale
     // strip after picking a palette/font/effect is the "preview isn't the same"
     // confusion.
-    if (changedKeys.some(k => ['design', 'currentPageIndex', 'theme', 'palette', 'typePack', 'effectsPack'].includes(k as string))) {
+    if (changedKeys.some(k => ['design', 'theme', 'palette', 'typePack', 'effectsPack'].includes(k as string))) {
       this.render();
+    } else if (changedKeys.includes('currentPageIndex')) {
+      // Changing page changes only which thumbnail is marked: restyle, do not rebuild.
+      const at = this.state.get().currentPageIndex;
+      [...this.strip.querySelectorAll<HTMLElement>(':scope > [data-page-thumb]')].forEach((w, i) => markActive(w, i === at));
     }
   }
 
@@ -63,7 +73,7 @@ export class PageStrip {
     // made a 4:5 page 108px tall, which a phone's 84px strip cut through the
     // middle of the label — you could see the deck but not read which page you
     // were on.
-    const avail = Math.max(48, this.container.clientHeight || this.strip.clientHeight || 120);
+    const avail = Math.max(48, this.availH || 120);
     design.pages.forEach((page, index) => {
       const thumb = this.createThumbnail(page, index, index === currentPageIndex, design.document.width, design.document.height, avail);
       this.strip.appendChild(thumb);
@@ -104,6 +114,7 @@ export class PageStrip {
       display: flex; flex-direction: column; overflow: hidden;
     `;
     wrapper.title = page.label ?? `Page ${index + 1}`;
+    wrapper.dataset['pageThumb'] = String(index);
 
     // SVG thumbnail
     const svgWrap = document.createElement('div');
@@ -117,10 +128,20 @@ export class PageStrip {
       // Compose the theme with the picked overlays exactly like the main canvas
       // (composeTheme returns the base theme by reference when nothing is picked),
       // so a thumbnail always matches the viewport for the same page.
-      const composed = theme
-        ? composeTheme(theme, { palette: palette ?? undefined, typePack: typePack ?? undefined, effectsPack: effectsPack ?? undefined })
-        : undefined;
-      const svg = renderPage(page.layers ?? [], docW, docH, { theme: composed, stillScripts: true, ...(design ? { source: sourceOptions(design, page) } : {}) });
+      // Every input of the render besides the page itself: a page object an edit did not touch is reused.
+      const source = design ? sourceOptions(design, page) : undefined;
+      const look = [theme, palette, typePack, effectsPack, design?.document, JSON.stringify(source ?? null)];
+      const hit = this.thumbs.get(page);
+      let svg: SVGSVGElement;
+      if (hit && hit.w === THUMB_W && hit.h === THUMB_H && hit.look.length === look.length && hit.look.every((v, i) => v === look[i])) {
+        svg = hit.svg;
+      } else {
+        const composed = theme
+          ? composeTheme(theme, { palette: palette ?? undefined, typePack: typePack ?? undefined, effectsPack: effectsPack ?? undefined })
+          : undefined;
+        svg = renderPage(page.layers ?? [], docW, docH, { theme: composed, stillScripts: true, ...(source ? { source } : {}) });
+        this.thumbs.set(page, { look, w: THUMB_W, h: THUMB_H, svg });
+      }
       svg.setAttribute('width', String(THUMB_W));
       svg.setAttribute('height', String(THUMB_H));
       svg.style.display = 'block';
@@ -133,6 +154,7 @@ export class PageStrip {
 
     // Page label
     const label = document.createElement('div');
+    label.dataset['pageLabel'] = '';
     label.style.cssText = `
       height: ${LABEL_H}px; line-height: ${LABEL_H}px; font-size: 10px; text-align: left;
       color: var(--color-text-muted); white-space: nowrap; overflow: hidden;
@@ -227,4 +249,15 @@ export class PageStrip {
     setTimeout(() => document.addEventListener('click', dismiss, true), 0);
   }
 
+}
+
+/** The selected page's thumbnail: outlined, label emphasised. */
+function markActive(wrapper: HTMLElement, active: boolean): void {
+  wrapper.style.outline = active ? '2px solid var(--color-primary)' : '';
+  wrapper.style.outlineOffset = active ? '1px' : '';
+  const label = wrapper.querySelector<HTMLElement>('[data-page-label]');
+  if (label) {
+    label.style.color = active ? 'var(--color-text)' : 'var(--color-text-muted)';
+    label.style.fontWeight = active ? '600' : '';
+  }
 }

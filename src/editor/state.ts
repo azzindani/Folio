@@ -48,6 +48,7 @@ export interface EditorState {
 export type StateChangeListener = (state: EditorState, changedKeys: (keyof EditorState)[]) => void;
 
 const MAX_UNDO_STACK = 100;
+const RELEASE_EVENTS = ['pointerup', 'pointercancel', 'mouseup', 'touchend', 'touchcancel'] as const;
 
 export class StateManager {
   private state: EditorState;
@@ -56,6 +57,12 @@ export class StateManager {
   private redoStack: EditorState[] = [];
   private batchingDepth = 0;
   private batchedKeys = new Set<keyof EditorState>();
+  /** Listeners that hear design edits made mid-drag only once the drag settles (subscribe {settled}). */
+  private settledListeners = new Set<StateChangeListener>();
+  private interacting = false;
+  private pendingSettled = new Set<keyof EditorState>();
+  private settleTimer: ReturnType<typeof setTimeout> | null = null;
+  private settleOnRelease: (() => void) | null = null;
   /** Monotonic counter making generated page/layer ids unique within a session. */
   private pageOpSeq = 0;
 
@@ -114,11 +121,24 @@ export class StateManager {
     }
   }
 
-  subscribe(listener: StateChangeListener): () => void {
+  /**
+   * `settled`: during a drag, design edits reach this listener once, when the
+   * finger lifts, instead of on every move. For views that do not need live
+   * geometry (page strip, layer list, timeline): rebuilding each of them per
+   * move was most of a phone's drag stutter (profiled 2026-12-17).
+   */
+  subscribe(listener: StateChangeListener, opts: { settled?: boolean } = {}): () => void {
     this.listeners.push(listener);
+    if (opts.settled) this.settledListeners.add(listener);
     return () => {
       this.listeners = this.listeners.filter(l => l !== listener);
+      this.settledListeners.delete(listener);
     };
+  }
+
+  /** True between beginInteraction and the release that ends the drag. */
+  isInteracting(): boolean {
+    return this.interacting;
   }
 
   /**
@@ -131,7 +151,13 @@ export class StateManager {
    * reads as "the editor is down" rather than "the play button is broken".
    */
   private notify(keys: (keyof EditorState)[]): void {
+    const midDrag = this.interacting && keys.every(k => k === 'design' || k === 'dirty' || k === 'yamlSource');
+    if (midDrag) {
+      for (const k of keys) this.pendingSettled.add(k);
+      this.armSettle();
+    }
     for (const listener of this.listeners) {
+      if (midDrag && this.settledListeners.has(listener)) continue;
       try {
         listener(this.state, keys);
       } catch (err) {
@@ -156,6 +182,43 @@ export class StateManager {
    */
   beginInteraction(): void {
     this.pushUndo();
+    if (this.interacting) return;
+    this.interacting = true;
+    if (typeof window === 'undefined') return;
+    // A drag ends when the pointer lifts; the timer in armSettle covers drags that never do (programmatic edits).
+    const release = (): void => { this.dropRelease(); setTimeout(() => this.settle(), 0); };
+    this.settleOnRelease = release;
+    for (const t of RELEASE_EVENTS) window.addEventListener(t, release, true);
+  }
+
+  private dropRelease(): void {
+    const r = this.settleOnRelease;
+    if (r && typeof window !== 'undefined') for (const t of RELEASE_EVENTS) window.removeEventListener(t, r, true);
+    this.settleOnRelease = null;
+  }
+
+  private armSettle(): void {
+    if (this.settleTimer) clearTimeout(this.settleTimer);
+    this.settleTimer = setTimeout(() => this.settle(), 700);
+  }
+
+  /** The drag is over: settled listeners catch up with everything they skipped, once. */
+  settle(): void {
+    if (!this.interacting) return;
+    this.interacting = false;
+    this.dropRelease();
+    if (this.settleTimer) { clearTimeout(this.settleTimer); this.settleTimer = null; }
+    const keys = [...this.pendingSettled];
+    this.pendingSettled.clear();
+    if (keys.length === 0) return;
+    for (const listener of this.listeners) {
+      if (!this.settledListeners.has(listener)) continue;
+      try {
+        listener(this.state, keys);
+      } catch (err) {
+        debug.error('state', 'a subscriber threw; the others still ran', err);
+      }
+    }
   }
 
   undo(): void {

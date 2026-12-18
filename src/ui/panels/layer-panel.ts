@@ -57,7 +57,7 @@ export class LayerPanelManager {
     this.container = container;
     this.state = state;
     this.build();
-    this.state.subscribe(this.onStateChange.bind(this));
+    this.state.subscribe(this.onStateChange.bind(this), { settled: true }); // no live geometry: catch up when a drag settles
   }
 
   private build(): void {
