@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { prerenderBlock, prefixIds, fitWidthCss, renderFirstPage } from './server-prerender';
-import { svgFamilies } from './server-prerender-fonts';
+import { svgFamilies, usedFaces, matchFace } from './server-prerender-fonts';
 import { rasterizedByResvg, resolveAssetUrl } from '../renderer/render-context';
 
 let root = '';
@@ -59,7 +59,7 @@ afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 describe('prerenderBlock', () => {
   it('draws page one into the instant block, ids prefixed, sized by the canvas fit', () => {
     write('proj/designs/a.design.yaml', DESIGN);
-    const block = prerenderBlock(root, 'proj/designs/a.design.yaml');
+    const { block } = prerenderBlock(root, 'proj/designs/a.design.yaml');
     expect(block.startsWith('<div id="folio-instant"')).toBe(true);
     expect(block).toContain('Hello page one');
     expect(block).not.toContain('Page two text');
@@ -70,19 +70,19 @@ describe('prerenderBlock', () => {
 
   it('serves a cached block until the design changes', () => {
     const abs = write('proj/designs/a.design.yaml', DESIGN);
-    const first = prerenderBlock(root, 'proj/designs/a.design.yaml');
+    const first = prerenderBlock(root, 'proj/designs/a.design.yaml').block;
     fs.writeFileSync(abs, DESIGN.replace('Hello page one', 'Edited'), 'utf8');
     fs.utimesSync(abs, new Date(), new Date(Date.now() + 5000));
-    const second = prerenderBlock(root, 'proj/designs/a.design.yaml');
+    const second = prerenderBlock(root, 'proj/designs/a.design.yaml').block;
     expect(first).toContain('Hello page one');
     expect(second).toContain('Edited');
   });
 
   it('nothing for a design whose style packs load client-side, a missing file, or a path outside', () => {
     write('proj/designs/p.design.yaml', `palette:\n  ref: warm\n${DESIGN}`);
-    expect(prerenderBlock(root, 'proj/designs/p.design.yaml')).toBe('');
-    expect(prerenderBlock(root, 'proj/designs/gone.design.yaml')).toBe('');
-    expect(prerenderBlock(root, '../etc/passwd')).toBe('');
+    expect(prerenderBlock(root, 'proj/designs/p.design.yaml').block).toBe('');
+    expect(prerenderBlock(root, 'proj/designs/gone.design.yaml').block).toBe('');
+    expect(prerenderBlock(root, '../etc/passwd').block).toBe('');
   });
 
   it('leaves the render context as it found it', () => {
@@ -110,5 +110,20 @@ describe('helpers', () => {
   it('reads families from attributes and style, quoted or not', () => {
     const f = svgFamilies('<text font-family="&quot;Instrument Serif&quot;, serif"/><text style="font-family: Caveat; fill:red"/>');
     expect([...f.values()]).toEqual(expect.arrayContaining(['Instrument Serif', 'serif', 'Caveat']));
+  });
+
+  it('lists each face text draws, a tspan inheriting its text', () => {
+    const u = usedFaces('<text font-family="Caveat" font-weight="600"><tspan>a</tspan><tspan font-style="italic">b</tspan></text><text style="font-family: Inter; font-weight: 700">c</text>');
+    expect(u).toEqual([{ key: expect.any(String), weight: 600, style: 'normal' }, { key: expect.any(String), weight: 600, style: 'italic' }, { key: expect.any(String), weight: 700, style: 'normal' }]);
+  });
+
+  it('matches weights the way CSS does, the later equal face winning', () => {
+    const f = (weight: number, url: string, style = 'normal'): { family: string; url: string; weight: number; style: string } => ({ family: 'x', url, weight, style });
+    const faces = [f(400, 'a'), f(700, 'b'), f(700, 'c'), f(300, 'd')];
+    expect(matchFace(faces, 700, 'normal')?.url).toBe('c');
+    expect(matchFace(faces, 600, 'normal')?.url).toBe('c'); // above 500: heavier first
+    expect(matchFace(faces, 450, 'normal')?.url).toBe('a'); // 400–500: up to 500, then lighter
+    expect(matchFace(faces, 350, 'normal')?.url).toBe('d'); // below 400: lighter first
+    expect(matchFace(faces, 400, 'italic')?.url).toBe('a'); // no italic: the uprights stand in
   });
 });

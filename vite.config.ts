@@ -232,6 +232,30 @@ function folioBuildStampPlugin(): Plugin {
   };
 }
 
+/**
+ * <link rel="modulepreload"> for chunks the entry awaits at top level.
+ *
+ * utils/font-widths.ts awaits its table chunk at module load (keeping the entry
+ * under its size gate). Vite preloads only static deps, so that request began
+ * when evaluation reached it and held the whole editor (~0.8 s into a phone's
+ * first open). Preloaded, it downloads beside the entry.
+ */
+function folioAwaitedChunksPlugin(): Plugin {
+  const AWAITED = ['src/utils/font-widths.json'];
+  return {
+    name: 'folio-awaited-chunks',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, ctx) {
+        const links = Object.values(ctx.bundle ?? {})
+          .filter(c => c.type === 'chunk' && Object.keys(c.modules).some(id => AWAITED.some(a => id.split('?')[0]?.endsWith(a))))
+          .map(c => ({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: `/${c.fileName}` }, injectTo: 'head' as const }));
+        return { html, tags: links };
+      },
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => ({
   resolve: {
     alias: {
@@ -249,6 +273,7 @@ export default defineConfig(({ mode }) => ({
     folioEffectsPackIndexPlugin(),
     folioFontsPlugin(),
     folioBuildStampPlugin(),
+    folioAwaitedChunksPlugin(),
   ],
   build: {
     target: 'es2022',

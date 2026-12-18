@@ -665,9 +665,10 @@ Bun.serve({
       if (!setSessionCookie && sessRefresh) headers['Set-Cookie'] = sessRefresh;
       const file = url.searchParams.get('file') ?? '';
       // A phone opening a design gets its first page drawn into the HTML (server-prerender.ts).
-      const instant = file.startsWith(PROJECTS_DIR + '/') && !url.searchParams.has('page') && /Mobi|Android|iPhone|iPad/.test(req.headers.get('user-agent') ?? '')
-        ? prerenderBlock(PROJECTS_DIR, file.slice(PROJECTS_DIR.length + 1)) : '';
-      const html = body.toString('utf8').replace('<div id="app"></div>', `<div id="app"></div>${instant}`).replace('</body>', `${EDITOR_NO_SHADOW}</body>`);
+      const pre = file.startsWith(PROJECTS_DIR + '/') && !url.searchParams.has('page') && /Mobi|Android|iPhone|iPad/.test(req.headers.get('user-agent') ?? '')
+        ? prerenderBlock(PROJECTS_DIR, file.slice(PROJECTS_DIR.length + 1)) : { block: '', preload: [] };
+      const preload = pre.preload.map(u => `<link rel="preload" as="font" crossorigin href="${u}">`).join('');
+      const html = body.toString('utf8').replace('<head>', `<head>${preload}`).replace('<div id="app"></div>', `<div id="app"></div>${pre.block}`).replace('</body>', `${EDITOR_NO_SHADOW}</body>`);
       return new Response(html, { status: 200, headers });
     }
     if (target.includes('/assets/')) headers['Cache-Control'] = 'public, max-age=31536000, immutable';

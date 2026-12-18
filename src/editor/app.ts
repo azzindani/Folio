@@ -1,4 +1,5 @@
 import { takeEarlyDesign, dropInstantPreview } from './early-design';
+import { subscribeMCPEvents, parseMCPParams } from './mcp-events';
 import { StateManager } from './state';
 import { MotionPlayer } from './motion-player';
 import { CanvasManager } from './canvas';
@@ -308,8 +309,8 @@ export class EditorApp extends EditorAppBase {
 
   private subscribeMCPLiveRefresh(): void {
     if (typeof location === 'undefined' || typeof EventSource === 'undefined') return;
-    void import('./mcp-events').then(({ subscribeMCPEvents, parseMCPParams }) => {
-      const params = parseMCPParams();
+    {
+      const params = parseMCPParams(); // statically imported: a lazy chunk here put a round trip before the design load
 
       // Jupyter-style ?token=: stash for fetches and SSE. Stick in
       // sessionStorage so reload-without-token-in-URL still authenticates.
@@ -338,7 +339,7 @@ export class EditorApp extends EditorAppBase {
           onError: () => { /* connection blip — EventSource auto-reconnects */ },
         });
       } catch { /* MCP server unreachable — silent fallback */ }
-    });
+    }
   }
 
   private readEditorToken(): string | undefined {
