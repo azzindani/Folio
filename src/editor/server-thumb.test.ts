@@ -68,6 +68,20 @@ describe('what it refuses', () => {
     expect((await serveLibraryThumb(get('d=x'), u, ctx())).status).toBe(404);
   });
 
+  it('cached=1 never renders: a miss is a 404 and the render gate is untouched', async () => {
+    const u = new URL('http://x/__library/thumb?cached=1&d=proj/designs/p.design.yaml');
+    const res = await serveLibraryThumb(get('d=x'), u, ctx());
+    expect(res.status).toBe(404);
+    expect(acquired).toBe(0);
+  });
+
+  it('cached=1 serves a fresh cached thumbnail', async () => {
+    fs.mkdirSync(path.dirname(cacheFileFor(design)), { recursive: true });
+    fs.writeFileSync(cacheFileFor(design), Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]));
+    const u = new URL('http://x/__library/thumb?cached=1&d=proj/designs/p.design.yaml');
+    expect((await serveLibraryThumb(get('d=x'), u, ctx())).status).toBe(200);
+  });
+
   it('503 only once the wait for a render slot runs out', async () => {
     const u = new URL('http://x/__library/thumb?d=proj/designs/p.design.yaml');
     const res = (await serveLibraryThumb(get('d=x'), u, ctx({ heavy: { tryAcquire: () => false, release: () => { /* never taken */ } } }), 60));

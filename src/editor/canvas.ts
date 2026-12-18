@@ -1,6 +1,7 @@
 // Folio editor canvas — controller: constructor, render, state sync, selection overlay, event entry.
 // Split out of canvas.ts to stay within the line budget; verbatim bodies.
 import { morphSvg } from './svg-morph';
+import { dropInstantPreview } from './early-design';
 import { StateManager, type EditorState } from './state';
 import { renderEntry } from '../renderer/render-entry';
 import { flowGridMetrics } from '../renderer/flow-layout';
@@ -312,6 +313,7 @@ export class CanvasManager extends CanvasInteractions {
       this.svgContainer.appendChild(svg);
     }
     if (!patch) this.currentSVG = svg;
+    dropInstantPreview();
     this.paintMotionTrails();
 
     // Size viewport (flow reports grow the artboard to the computed grid height)

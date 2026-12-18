@@ -90,6 +90,9 @@ export async function serveLibraryThumb(req: Request, url: URL, ctx: ThumbContex
     if (small !== body) { body = small; try { fs.writeFileSync(cachePath, body); } catch { /* serve it anyway */ } }
   }
 
+  // cached=1 (the editor's instant preview while it boots): a fresh cached thumbnail
+  // or nothing. A render here would take the server's one core from the open itself.
+  if (!body && url.searchParams.get('cached') === '1') return new Response('No cached preview', { status: 404, headers: { 'Cache-Control': 'no-store' } });
   if (!body) {
     // Cap concurrent renders; a burst of cache-misses queues for a slot rather
     // than failing. Cache hits above skip the gate.

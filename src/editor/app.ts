@@ -1,4 +1,4 @@
-import { takeEarlyDesign } from './early-design';
+import { takeEarlyDesign, dropInstantPreview } from './early-design';
 import { StateManager } from './state';
 import { MotionPlayer } from './motion-player';
 import { CanvasManager } from './canvas';
@@ -404,6 +404,7 @@ export class EditorApp extends EditorAppBase {
       console.warn('[editor] ?file= load failed:', err);
       // Surface it — otherwise the canvas silently keeps the sample design and
       // the user thinks their file produced someone else's poster.
+      dropInstantPreview();
       const msg = err instanceof Error ? err.message : String(err);
       void import('../utils/toast').then(({ showToast }) =>
         showToast(`Could not open ${rel.split('/').pop() ?? rel}: ${msg}`, 'error'));

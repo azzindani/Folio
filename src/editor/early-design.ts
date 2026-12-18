@@ -17,3 +17,12 @@ export function takeEarlyDesign(url: string): Promise<Response> | null {
   delete w.__folioEarlyDesign;
   return early.res;
 }
+
+/**
+ * Remove the instant preview: the design's cached Library thumbnail, which the
+ * inline script in index.html shows on a phone while the app boots. Called on
+ * the canvas's first draw (same frame, so it never flashes) and when the open fails.
+ */
+export function dropInstantPreview(): void {
+  if (typeof document !== 'undefined') document.getElementById('folio-instant')?.remove();
+}
