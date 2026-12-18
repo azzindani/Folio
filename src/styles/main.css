@@ -2812,6 +2812,12 @@ body.clip-reframing, body.clip-reframing * { cursor: grab !important; }
      strip. Hide it outright when it is not open. */
   .left-panel:not(.mob-open),
   .properties-panel:not(.mob-open) { visibility: hidden; }
+  /* A closed sheet is still laid out under visibility:hidden — ~2,000 nodes of
+     layer tree + inspector re-laid out on every tap and page switch (180 ms of
+     a 300 ms tap on a phone, profiled 2026-12-18). content-visibility skips
+     their layout and paint until the sheet opens; their DOM and state stay. */
+  .left-panel:not(.mob-open) > *,
+  .properties-panel:not(.mob-open) > * { content-visibility: hidden; }
   .left-panel > .panel-resize-handle--x { display: none; }
   .left-panel .mob-sheet-grip { display: flex; }
 
