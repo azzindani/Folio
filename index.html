@@ -31,10 +31,11 @@
     // Instant preview (phone): the design's cached Library thumbnail, where the
     // canvas will draw, while the app boots. The canvas removes it on its first
     // draw (dropInstantPreview). Cache hit only: the server never renders for it.
+    // Not needed when the server already drew the page into this HTML (server-prerender.ts).
     (function () {
       try {
         var e = window.__folioEarlyDesign;
-        if (!e || new URLSearchParams(location.search).has('page') || !matchMedia('(max-width: 767px)').matches) return;
+        if (!e || document.getElementById('folio-instant') || new URLSearchParams(location.search).has('page') || !matchMedia('(max-width: 767px)').matches) return;
         var box = document.createElement('div'), img = new Image();
         box.id = 'folio-instant';
         box.style.cssText = 'position:fixed;left:0;right:0;top:40px;bottom:192px;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:50';

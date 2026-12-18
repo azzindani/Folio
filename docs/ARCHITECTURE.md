@@ -362,6 +362,9 @@ Custom themes live in a project's `themes/` and are registered in `project.yaml`
 | `editor/chrome-icons.ts` | Shared monoline stroke-SVG chrome icons on `currentColor` (activity bars, mobile nav, toolbox, theme toggle…) — no emoji in editor chrome. `utils/favicon.ts` is the sibling for browser-tab icons on every emitted HTML page. |
 | `editor/payload-editor.ts` | Monaco (lazy). Two-way sync, 300ms debounce, validation markers, re-entrancy guards. |
 | `editor/static-server.ts` | **Bun static file server** for the built editor in Docker. Serves `dist/`, mounts `FOLIO_PROJECTS_DIR` at `/__project_files/*`, validates a Bearer/`?token=`/`folio_session` cookie (JWT-aware), sets the session cookie. *(Replaces the old `vite preview`.)* |
+| `editor/server-prerender.ts` (+`-fonts`) | Phone open: the server draws page 1 as the canvas will (same renderer, theme, asset URLs, browser-mode effects) and inlines it as `#folio-instant`, with its `@font-face`s and the canvas's fit rule in CSS. The canvas removes it on its first draw (`early-design.ts` `dropInstantPreview`). Cached per design mtime + renderer fingerprint. |
+| `editor/early-design.ts` | The design fetch index.html starts before the bundle loads (`takeEarlyDesign`); the instant-preview removal. Fallback preview when nothing was pre-rendered: the cached Library thumbnail (`/__library/thumb?cached=1`, never renders). |
+| `editor/server-file-cache.ts` | `/__project_files` caching: YAML no-store, `?v=<hash>` immutable, everything else ETag + 304. |
 
 `src/ui/` holds the panels (layer, properties, problems, file-tree, page-strip,
 timeline), dialogs (catalog), the command palette, and toolbars (align, toolbox).

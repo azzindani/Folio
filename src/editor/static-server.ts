@@ -35,6 +35,7 @@ import { createFolder, renameFolder, deleteFolder, type FolderResult } from '../
 import { collectLibrary } from '../mcp/engine/library';
 import { buildLibraryPage, renderCardForDesign } from '../mcp/engine/library-gallery';
 import { serveLibraryThumb } from './server-thumb';
+import { prerenderBlock } from './server-prerender';
 import { loadCollections, allCollections } from '../mcp/engine/library-collections';
 // Front-door guards: IP allow-list ("only me, even if the link leaks, no login"),
 // per-IP rate limit (flood shield), and a concurrency cap on expensive ops
@@ -662,7 +663,11 @@ Bun.serve({
       // Slide the session on each shell load (when not already setting one from a
       // ?token first-load), so an open/reopened editor keeps its 30-min window.
       if (!setSessionCookie && sessRefresh) headers['Set-Cookie'] = sessRefresh;
-      const html = body.toString('utf8').replace('</body>', `${EDITOR_NO_SHADOW}</body>`);
+      const file = url.searchParams.get('file') ?? '';
+      // A phone opening a design gets its first page drawn into the HTML (server-prerender.ts).
+      const instant = file.startsWith(PROJECTS_DIR + '/') && !url.searchParams.has('page') && /Mobi|Android|iPhone|iPad/.test(req.headers.get('user-agent') ?? '')
+        ? prerenderBlock(PROJECTS_DIR, file.slice(PROJECTS_DIR.length + 1)) : '';
+      const html = body.toString('utf8').replace('<div id="app"></div>', `<div id="app"></div>${instant}`).replace('</body>', `${EDITOR_NO_SHADOW}</body>`);
       return new Response(html, { status: 200, headers });
     }
     if (target.includes('/assets/')) headers['Cache-Control'] = 'public, max-age=31536000, immutable';
