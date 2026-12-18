@@ -62,7 +62,8 @@ export class MinimapManager {
     this.surface.addEventListener('mousedown', this.onDrag.bind(this));
     // Redraw when the panel first gets (or changes) a width — not by polling.
     if (typeof ResizeObserver !== 'undefined') {
-      this.width = this.container.clientWidth; // once, at construction
+      // No clientWidth seed: read at construction it forced a ~200 ms layout of the
+      // half-built editor on a phone open. The observer's first callback brings it.
       new ResizeObserver(() => {
         this.width = this.container.clientWidth; // layout is fresh inside the observer: no forced layout
         if (this.stale && this.width) this.refreshThumbnail();

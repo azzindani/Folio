@@ -10,6 +10,8 @@ export class PageStrip {
   private strip!: HTMLDivElement;
   /** The strip's height as the ResizeObserver last saw it — read here, never measured mid-update. */
   private availH = 0;
+  /** True until the ResizeObserver's first callback: render() then has no size to work with. */
+  private awaitingSize = false;
   /** A page's rendered thumbnail, reused while the page object and the look (theme, overlays, size) are unchanged. */
   private thumbs = new WeakMap<Page, { look: unknown[]; w: number; h: number; svg: SVGSVGElement }>();
   /** Thumbnails waiting for an idle moment (idleFill). */
@@ -35,14 +37,18 @@ export class PageStrip {
     // happens while the section is still display:none (height 0) — so re-render
     // when the real height arrives, and again if the strip is dragged taller.
     if (typeof ResizeObserver !== 'undefined') {
-      let last = 0;
-      this.availH = this.container.clientHeight; // once, at construction
+      // No clientHeight seed: read at construction it forced a ~350 ms layout of the
+      // half-built editor on a phone open. render() waits for the first callback.
+      let last = -1;
+      this.awaitingSize = true;
       new ResizeObserver(() => {
         const h = this.container.clientHeight; // layout is fresh inside the observer: no forced layout
         this.availH = h;
-        if (Math.abs(h - last) < 4) return;
+        const first = this.awaitingSize;
+        this.awaitingSize = false;
+        if (!first && Math.abs(h - last) < 4) return;
         last = h;
-        if (h > 0) this.render();
+        if (first || h > 0) this.render();
       }).observe(this.container);
     }
   }
@@ -62,6 +68,7 @@ export class PageStrip {
   }
 
   render(): void {
+    if (this.awaitingSize) return; // the observer's first callback renders
     const { design, currentPageIndex } = this.state.get();
     if (!design?.pages || design.pages.length === 0) {
       this.strip.style.display = 'none';
