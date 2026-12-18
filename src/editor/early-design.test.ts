@@ -18,3 +18,13 @@ describe('takeEarlyDesign', () => {
     expect(takeEarlyDesign('/anything')).toBeNull();
   });
 });
+
+describe('dropInstantPreview', () => {
+  it('removes the pre-render but keeps its @font-face rules in <head>', async () => {
+    const { dropInstantPreview } = await import('./early-design');
+    document.body.insertAdjacentHTML('beforeend', '<div id="folio-instant"><style>@font-face{font-family:"X";src:url("/x.ttf")}</style><svg></svg></div>');
+    dropInstantPreview();
+    expect(document.getElementById('folio-instant')).toBeNull();
+    expect(document.head.querySelector('style')?.textContent).toContain('@font-face');
+  });
+});

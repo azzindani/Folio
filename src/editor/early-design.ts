@@ -24,5 +24,13 @@ export function takeEarlyDesign(url: string): Promise<Response> | null {
  * the canvas's first draw (same frame, so it never flashes) and when the open fails.
  */
 export function dropInstantPreview(): void {
-  if (typeof document !== 'undefined') document.getElementById('folio-instant')?.remove();
+  if (typeof document === 'undefined') return;
+  const block = document.getElementById('folio-instant');
+  if (!block) return;
+  // Its @font-face rules stay: the canvas draws the same text with the same faces,
+  // already loaded. Removed with the block, the text fell back and was laid out
+  // again when the app's own faces arrived (font-loader skips faces already here).
+  const style = block.querySelector('style');
+  if (style) document.head.appendChild(style);
+  block.remove();
 }

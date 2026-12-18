@@ -79,8 +79,25 @@ function bundledFaces(): Promise<Map<string, BundledFace[]>> {
   return bundleIndex;
 }
 
+/**
+ * True when the document already has this face — e.g. declared by the server's
+ * pre-render (editor/server-prerender-fonts.ts) at the same URL. A second copy
+ * is not free: once it loads, every run of text in that family is laid out again.
+ */
+function hasFace(family: string, weight: string, style: string): boolean {
+  if (typeof document === 'undefined' || !('fonts' in document)) return false;
+  const fam = family.toLowerCase().replace(/^["']|["']$/g, '');
+  const set = (document as unknown as { fonts: Partial<Iterable<FontFace>> }).fonts;
+  if (typeof set[Symbol.iterator] !== 'function') return false;
+  for (const f of set as Iterable<FontFace>) {
+    if (f.family.toLowerCase().replace(/^["']|["']$/g, '') === fam && String(f.weight) === weight && f.style === style) return true;
+  }
+  return false;
+}
+
 function registerBundled(fam: string, faces: BundledFace[]): void {
   for (const f of faces) {
+    if (hasFace(fam, String(f.weight), f.style)) continue;
     try {
       // Added unloaded: the browser fetches a face only when text on the canvas uses it,
       // so a family with seven weights costs the one or two the design draws.
@@ -156,7 +173,7 @@ export function loadProjectFonts(
       const style = fontStyleFromFilename(file);
       if (!family) continue;
       const key = `${family}::${weight}::${style}`;
-      if (loadedProjectFonts.has(key)) continue;
+      if (loadedProjectFonts.has(key) || hasFace(family, String(weight), style)) continue;
       loadedProjectFonts.add(key);
       try {
         // Added, not loaded: the browser fetches a face the first time text uses
