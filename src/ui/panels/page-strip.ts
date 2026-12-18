@@ -76,6 +76,10 @@ export class PageStrip {
     }
 
     this.strip.style.display = 'flex';
+    // The strip's first fill for an open: even the active page waits for idle — the
+    // canvas has just drawn that page, and drawing it twice in one task was ~100 ms of
+    // a phone's open. Later fills (edits) draw it at once, so it never blinks empty.
+    const first = this.strip.childElementCount === 0;
     this.strip.innerHTML = '';
 
     // Thumbnails are sized to the strip, not to a constant. A fixed 72px width
@@ -84,7 +88,7 @@ export class PageStrip {
     // were on.
     const avail = Math.max(48, this.availH || 120);
     design.pages.forEach((page, index) => {
-      const thumb = this.createThumbnail(page, index, index === currentPageIndex, design.document.width, design.document.height, avail);
+      const thumb = this.createThumbnail(page, index, index === currentPageIndex, design.document.width, design.document.height, avail, index === currentPageIndex && !first);
       this.strip.appendChild(thumb);
     });
 
@@ -102,7 +106,7 @@ export class PageStrip {
     this.strip.appendChild(addBtn);
   }
 
-  private createThumbnail(page: Page, index: number, active: boolean, docW: number, docH: number, avail = 120): HTMLElement {
+  private createThumbnail(page: Page, index: number, active: boolean, docW: number, docH: number, avail = 120, drawNow = active): HTMLElement {
     const LABEL_H = 18;
     const aspect = docH / (docW || 1);
     // Fit the tallest thumbnail the strip can hold (its own height less the
@@ -135,7 +139,7 @@ export class PageStrip {
     // The current page draws now; the others when the main thread is idle,
     // so opening a deck shows its canvas before its strip (page-strip idle fill).
     // A slot a newer render has already replaced (detached) is skipped.
-    if (active || !this.idleFill(() => { if (svgWrap.isConnected) this.fillThumb(svgWrap, page, THUMB_W, THUMB_H, docW, docH); })) {
+    if (drawNow || !this.idleFill(() => { if (svgWrap.isConnected) this.fillThumb(svgWrap, page, THUMB_W, THUMB_H, docW, docH); })) {
       this.fillThumb(svgWrap, page, THUMB_W, THUMB_H, docW, docH);
     }
 

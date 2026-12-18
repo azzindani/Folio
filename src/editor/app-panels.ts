@@ -59,3 +59,34 @@ export function buildDeferredAfterFirstDesign(state: StateManager): void {
   const unsubscribe = state.subscribe((s, keys) => { if (keys.includes('design') && s.design) go(); });
   if (state.get().design) go(); else setTimeout(go, 5000);
 }
+
+// ── Edit-time work after the first paint (phone) ─────────────
+// Modules a phone needs only once someone edits — the timeline, the selection
+// HUD, live preview, the export tray, the asset manager — loaded and ran
+// during boot, competing with the first draw. holdUntilShown() opens a gate
+// that queues them (afterShown) until the first design is on screen.
+let gate: Array<() => void> | null = null;
+
+/** Run `fn` now, or — while the gate is held — after the first design has painted. */
+export function afterShown(fn: () => void): void {
+  if (gate) gate.push(fn); else fn();
+}
+
+/** Hold edit-time work until `state` first has a design and a frame has painted (5 s cap). */
+export function holdUntilShown(state: StateManager): void {
+  if (gate) return;
+  gate = [];
+  let open = false;
+  const release = (): void => {
+    if (open) return;
+    open = true;
+    unsubscribe();
+    requestAnimationFrame(() => setTimeout(() => {
+      const queued = gate ?? [];
+      gate = null;
+      for (const fn of queued) { try { fn(); } catch (err) { debug.error('panels', 'deferred boot work threw', err); } }
+    }, 0));
+  };
+  const unsubscribe = state.subscribe((s, keys) => { if (keys.includes('design') && s.design) release(); });
+  setTimeout(release, 5000);
+}

@@ -1,5 +1,5 @@
 import { takeEarlyDesign, dropInstantPreview } from './early-design';
-import { deferPanel, buildDeferredPanels, buildDeferredAfterFirstDesign } from './app-panels';
+import { deferPanel, buildDeferredPanels, buildDeferredAfterFirstDesign, afterShown, holdUntilShown } from './app-panels';
 import { subscribeMCPEvents, parseMCPParams } from './mcp-events';
 import { StateManager } from './state';
 import { MotionPlayer } from './motion-player';
@@ -51,6 +51,8 @@ export class EditorApp extends EditorAppBase {
     this.wireCanvasVideo();
   }
   async init(): Promise<void> {
+    // A phone opening a design: edit-time modules wait for its first paint (app-panels.ts).
+    if (window.matchMedia?.('(max-width: 767px)').matches) holdUntilShown(this.state);
     this.buildLayout();
     this.wireScripts();
     this.initAutoSave();
@@ -82,7 +84,7 @@ export class EditorApp extends EditorAppBase {
       // Options belong beside the object they act on. A touch device has no
       // hover and no right-click, so selecting a layer brings the verbs to it
       // instead of sending the thumb to the bottom of the screen and back.
-      void import('./selection-hud').then(m => m.wireSelectionHud(this.container, this.state));
+      afterShown(() => { void import('./selection-hud').then(m => m.wireSelectionHud(this.container, this.state)); });
     }
 
     // Refit the canvas when the viewport changes so design content stays
@@ -190,10 +192,10 @@ export class EditorApp extends EditorAppBase {
     if (timelineContainer) {
       // Loaded on its own chunk: the ruler, its editing and the easing picker are
       // a tab away, and the main bundle sits at its budget.
-      void import('../ui/panels/timeline-panel').then(({ TimelinePanelManager }) => {
-        this.timelinePanel = new TimelinePanelManager(timelineContainer, this.state, this.motionPlayer);
+      afterShown(() => void import('../ui/panels/timeline-panel').then(({ TimelinePanelManager }) => {
+        this.timelinePanel = this.state.catchUp(() => new TimelinePanelManager(timelineContainer, this.state, this.motionPlayer));
         this.timelinePanel.onTrailsToggle = (on: boolean) => this.canvas.setMotionTrails(on);
-      }).catch(() => { timelineContainer.textContent = 'The timeline could not load — reload the editor.'; });
+      }).catch(() => { timelineContainer.textContent = 'The timeline could not load — reload the editor.'; }));
       // The trail is measured from the design as AUTHORED, never from whatever
       // pose is on screen — so it stays put while the scene plays, and can be
       // switched on mid-playback.
@@ -227,7 +229,7 @@ export class EditorApp extends EditorAppBase {
     });
 
     this.wireStatusBar();
-    this.mountLivePreview();
+    afterShown(() => this.mountLivePreview());
     this.keyboard = new KeyboardManager(this.state, this);
 
     // Command palette — no container to watch: built with the other deferred panels.
@@ -383,7 +385,7 @@ export class EditorApp extends EditorAppBase {
     return {
       readToken: () => this.readEditorToken(),
       imageImport: this.imageImport,
-      openAssetPanel: (project, token) => { void this.openAssetPanel(project, token); },
+      openAssetPanel: (project, token) => { afterShown(() => void this.openAssetPanel(project, token)); },
     };
   }
 
@@ -429,13 +431,12 @@ export class EditorApp extends EditorAppBase {
   }
 
   loadDesign(spec: DesignSpec): void {
-    const errors = validateDesignSpec(spec);
-    const criticalErrors = errors.filter(e => e.severity === 'error');
-
-    if (criticalErrors.length > 0) {
+    // A console note only (the Problems panel shows them): after the open, not inside it.
+    setTimeout(() => {
+      const critical = validateDesignSpec(spec).filter(e => e.severity === 'error');
       // eslint-disable-next-line no-console
-      console.warn('Design validation warnings:', criticalErrors);
-    }
+      if (critical.length > 0) console.warn('Design validation warnings:', critical);
+    }, 1000);
 
     // Resolve the spec's theme.ref against the builtin registry. Without
     // this, state.theme stays at whatever the previous design used, so a

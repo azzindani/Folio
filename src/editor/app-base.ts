@@ -8,6 +8,7 @@ import { applyPinConstraints } from './pin-constraints';
 import { CanvasManager } from './canvas';
 import { PayloadEditor } from './payload-editor';
 import type { LivePreview } from './live-preview';
+import { afterShown } from './app-panels';
 import { ToolbarManager } from '../ui/toolbar/toolbar';
 import type { LayerPanelManager } from '../ui/panels/layer-panel';
 import type { PropertiesPanelManager } from '../ui/panels/properties-panel';
@@ -185,7 +186,7 @@ export abstract class EditorAppBase {
     this.wireThemeToggle();
     this.wireResizers();
     this.wireMobileNav();
-    this.watchServerExports();
+    afterShown(() => this.watchServerExports()); // after a phone's first paint (app-panels.ts)
     this.wireModeChrome();
   }
 
