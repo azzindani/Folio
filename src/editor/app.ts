@@ -1,3 +1,4 @@
+import { takeEarlyDesign } from './early-design';
 import { StateManager } from './state';
 import { MotionPlayer } from './motion-player';
 import { CanvasManager } from './canvas';
@@ -284,7 +285,10 @@ export class EditorApp extends EditorAppBase {
 
     // Load default theme + sample design
     this.state.set('theme', BUILTIN_THEMES['dark-tech']);
-    this.loadDesign(SAMPLE_DESIGN);
+    // Opening a file: draw nothing until it arrives. Rendering the sample first
+    // (canvas, every thumbnail, then throwing it all away) was a phone's
+    // slowest half-second of the open.
+    if (!opensFile()) this.loadDesign(SAMPLE_DESIGN);
 
     // File watcher: reload design when YAML is modified externally
     fileWatcher.onChange((_name, content) => {
@@ -373,11 +377,11 @@ export class EditorApp extends EditorAppBase {
     const url = `/__project_files/${rel.split('/').map(encodeURIComponent).join('/')}`;
     const token = this.readEditorToken();
     try {
-      const r = await fetch(url, {
+      const r = await (takeEarlyDesign(url) ?? fetch(url, {
         credentials: 'include',
         cache: 'no-store',
         headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
+      }));
       if (!r.ok) {
         // eslint-disable-next-line no-console
         console.warn(`[editor] could not fetch ?file= target: ${r.status} ${url}`);
@@ -484,7 +488,8 @@ export class EditorApp extends EditorAppBase {
     this.motionPlayer?.forget();
     this.state.batch(() => {
       this.state.set('design', spec);
-      this.state.set('yamlSource', serializeYAML(spec));
+      // No YAML dump here: it cost ~300 ms of a phone's open, and its one reader,
+      // the Payload editor, serializes the design itself when it opens.
       this.state.set('selectedLayerIds', []);
       this.state.set('currentPageIndex', 0);
       this.state.set('dirty', false);
@@ -680,4 +685,9 @@ export class EditorApp extends EditorAppBase {
         showToast(`Catalog failed to load: ${(err as Error).message}`, 'warning');
       });
   }
+}
+
+/** The page was opened on a design (`?file=`) that will replace any starter content. */
+function opensFile(): boolean {
+  try { return typeof location !== 'undefined' && new URLSearchParams(location.search).has('file'); } catch { return false; }
 }

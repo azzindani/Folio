@@ -12,6 +12,8 @@ export class PageStrip {
   private availH = 0;
   /** A page's rendered thumbnail, reused while the page object and the look (theme, overlays, size) are unchanged. */
   private thumbs = new WeakMap<Page, { look: unknown[]; w: number; h: number; svg: SVGSVGElement }>();
+  /** Thumbnails waiting for an idle moment (idleFill). */
+  private idleQueue: (() => void)[] = [];
 
   constructor(container: HTMLElement, state: StateManager) {
     this.container = container;
@@ -123,33 +125,11 @@ export class PageStrip {
       flex-shrink: 0; background: var(--color-surface-2); position: relative;
     `;
 
-    try {
-      const { theme, palette, typePack, effectsPack, design } = this.state.get();
-      // Compose the theme with the picked overlays exactly like the main canvas
-      // (composeTheme returns the base theme by reference when nothing is picked),
-      // so a thumbnail always matches the viewport for the same page.
-      // Every input of the render besides the page itself: a page object an edit did not touch is reused.
-      const source = design ? sourceOptions(design, page) : undefined;
-      const look = [theme, palette, typePack, effectsPack, design?.document, JSON.stringify(source ?? null)];
-      const hit = this.thumbs.get(page);
-      let svg: SVGSVGElement;
-      if (hit && hit.w === THUMB_W && hit.h === THUMB_H && hit.look.length === look.length && hit.look.every((v, i) => v === look[i])) {
-        svg = hit.svg;
-      } else {
-        const composed = theme
-          ? composeTheme(theme, { palette: palette ?? undefined, typePack: typePack ?? undefined, effectsPack: effectsPack ?? undefined })
-          : undefined;
-        svg = renderPage(page.layers ?? [], docW, docH, { theme: composed, stillScripts: true, ...(source ? { source } : {}) });
-        this.thumbs.set(page, { look, w: THUMB_W, h: THUMB_H, svg });
-      }
-      svg.setAttribute('width', String(THUMB_W));
-      svg.setAttribute('height', String(THUMB_H));
-      svg.style.display = 'block';
-      svg.style.pointerEvents = 'none';
-      svgWrap.appendChild(svg);
-    } catch {
-      // Render failed — show blank thumbnail
-      svgWrap.style.background = 'var(--color-surface-3)';
+    // The current page draws now; the others when the main thread is idle,
+    // so opening a deck shows its canvas before its strip (page-strip idle fill).
+    // A slot a newer render has already replaced (detached) is skipped.
+    if (active || !this.idleFill(() => { if (svgWrap.isConnected) this.fillThumb(svgWrap, page, THUMB_W, THUMB_H, docW, docH); })) {
+      this.fillThumb(svgWrap, page, THUMB_W, THUMB_H, docW, docH);
     }
 
     // Page label
@@ -180,6 +160,58 @@ export class PageStrip {
     });
 
     return wrapper;
+  }
+
+  /** Draw (or reuse) one page's thumbnail into its slot. */
+  private fillThumb(svgWrap: HTMLElement, page: Page, THUMB_W: number, THUMB_H: number, docW: number, docH: number): void {
+    try {
+      const { theme, palette, typePack, effectsPack, design } = this.state.get();
+      // Compose the theme with the picked overlays exactly like the main canvas
+      // (composeTheme returns the base theme by reference when nothing is picked),
+      // so a thumbnail always matches the viewport for the same page.
+      // Every input of the render besides the page itself: a page object an edit did not touch is reused.
+      const source = design ? sourceOptions(design, page) : undefined;
+      const look = [theme, palette, typePack, effectsPack, design?.document, JSON.stringify(source ?? null)];
+      const hit = this.thumbs.get(page);
+      let svg: SVGSVGElement;
+      if (hit && hit.w === THUMB_W && hit.h === THUMB_H && hit.look.length === look.length && hit.look.every((v, i) => v === look[i])) {
+        svg = hit.svg;
+      } else {
+        const composed = theme
+          ? composeTheme(theme, { palette: palette ?? undefined, typePack: typePack ?? undefined, effectsPack: effectsPack ?? undefined })
+          : undefined;
+        svg = renderPage(page.layers ?? [], docW, docH, { theme: composed, stillScripts: true, ...(source ? { source } : {}) });
+        this.thumbs.set(page, { look, w: THUMB_W, h: THUMB_H, svg });
+      }
+      svg.setAttribute('width', String(THUMB_W));
+      svg.setAttribute('height', String(THUMB_H));
+      svg.style.display = 'block';
+      svg.style.pointerEvents = 'none';
+      svgWrap.appendChild(svg);
+    } catch {
+      // Render failed — show blank thumbnail
+      svgWrap.style.background = 'var(--color-surface-3)';
+    }
+
+  }
+
+  /**
+   * Run `fill` when the browser is idle, in page order. False where there is no
+   * idle callback (tests, old browsers): the caller draws at once.
+   */
+  private idleFill(fill: () => void): boolean {
+    const ric = (globalThis as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    if (!ric) return false;
+    this.idleQueue.push(fill);
+    if (this.idleQueue.length === 1) {
+      const step = (): void => {
+        const next = this.idleQueue.shift();
+        next?.();
+        if (this.idleQueue.length) ric(step, { timeout: 500 });
+      };
+      ric(step, { timeout: 500 });
+    }
+    return true;
   }
 
   private openPageContextMenu(e: MouseEvent, pageIndex: number): void {

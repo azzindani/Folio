@@ -44,7 +44,15 @@ export class IconBrowserManager {
       this.renderGrid();
     });
 
-    this.renderGrid();
+    // Hundreds of icon tiles in a panel that is closed at startup (always, on a
+    // phone) cost ~100 ms of the open: draw them the first time it has a size.
+    if (typeof ResizeObserver === 'undefined') { this.renderGrid(); return; }
+    const ro = new ResizeObserver(() => {
+      if (!this.gridEl.clientWidth) return;
+      ro.disconnect();
+      this.renderGrid();
+    });
+    ro.observe(this.gridEl);
   }
 
   private renderGrid(): void {

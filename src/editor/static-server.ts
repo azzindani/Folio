@@ -7,6 +7,7 @@
 //   PORT (default 4173)
 //   HOST (default 0.0.0.0)
 //   FOLIO_DIST_DIR (default ./dist)
+import { projectFileCaching } from './server-file-cache';
 import * as path from 'path';
 import * as fs from 'fs';
 // Auth + session helpers (token validation, cookie parsing, and the SLIDING
@@ -456,7 +457,7 @@ Bun.serve({
           if (!projectDir || !fs.existsSync(projectDir)) {
             return new Response(JSON.stringify({ ok: false, assets: [] }), { status: 404, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
           }
-          return listAssets(projectDir, refresh);
+          return listAssets(projectDir, refresh, req.headers.get('if-none-match'));
         }
       }
 
@@ -555,7 +556,9 @@ Bun.serve({
       }
       // ?proxy plays a clip's 720p stand-in when one is built (video-proxy.ts); the clip itself otherwise.
       if (url.searchParams.has('proxy')) target = proxyFor(target) ?? target;
-      const headers: Record<string, string> = { 'Content-Type': mime(target), 'Cache-Control': 'no-store' };
+      const caching = projectFileCaching(req, url, target);
+      if (caching.notModified && !url.searchParams.has('download')) return new Response(null, { status: 304, headers: { ...caching.headers, ...(refresh ? { 'Set-Cookie': refresh } : {}) } });
+      const headers: Record<string, string> = { 'Content-Type': mime(target), ...caching.headers };
       // ?download asks the browser to save the file: the editor's video export hands its render over this way.
       if (url.searchParams.has('download')) headers['Content-Disposition'] = attachmentHeader(path.basename(target));
       if (refresh) headers['Set-Cookie'] = refresh;

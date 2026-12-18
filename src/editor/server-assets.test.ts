@@ -255,3 +255,21 @@ describe('project listing', () => {
     expect((await res.json() as { ok: boolean; projects: unknown[] })).toMatchObject({ ok: false, projects: [] });
   });
 });
+
+describe('listAssets — revalidation', () => {
+  it('answers 304 with no body while the listing is unchanged', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'folio-etag-'));
+    try {
+      const first = listAssets(dir);
+      const tag = first.headers.get('etag');
+      expect(tag).toBeTruthy();
+      expect(first.headers.get('cache-control')).toBe('private, no-cache');
+      const again = listAssets(dir, null, tag);
+      expect(again.status).toBe(304);
+      expect(await again.text()).toBe('');
+      expect(listAssets(dir, null, '"stale"').status).toBe(200);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

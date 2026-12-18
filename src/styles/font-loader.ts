@@ -141,7 +141,7 @@ const loadedProjectFonts = new Set<string>();
 
 /** Font asset rows (path under assets/fonts) + a resolver to their fetch URL. */
 export function loadProjectFonts(
-  fonts: Array<{ path: string }>,
+  fonts: Array<{ path: string; sha256?: string }>,
   urlFor: (path: string) => string,
 ): void {
   if (typeof document === 'undefined' || !('fonts' in document)) return;
@@ -159,8 +159,13 @@ export function loadProjectFonts(
       if (loadedProjectFonts.has(key)) continue;
       loadedProjectFonts.add(key);
       try {
-        const face = new FontFace(family, `url("${urlFor(f.path)}")`, { weight, style, display: 'swap' });
-        void face.load().then(loaded => { (document as unknown as { fonts: FontFaceSet }).fonts.add(loaded); }).catch(() => { loadedProjectFonts.delete(key); });
+        // Added, not loaded: the browser fetches a face the first time text uses
+        // it. Loading every face up front downloaded the project's whole font
+        // shelf on each open (21 files, 912 KB for brand-posts). The content
+        // hash in the URL lets the server mark it immutable (server-file-cache).
+        const url = urlFor(f.path), v = f.sha256 ? `${url.includes('?') ? '&' : '?'}v=${f.sha256.slice(0, 16)}` : '';
+        const face = new FontFace(family, `url("${url}${v}")`, { weight, style, display: 'swap' });
+        (document as unknown as { fonts: FontFaceSet }).fonts.add(face);
       } catch { loadedProjectFonts.delete(key); }
     }
   }).catch(() => { /* module load failed — leave editor on fallback fonts */ });

@@ -44,7 +44,7 @@ export class PayloadEditor {
     // but plaintext with custom highlights works)
     const uiTheme = document.documentElement.getAttribute('data-theme') ?? 'dark';
     this.editor = this.monaco.editor.create(this.container, {
-      value: this.state.get().yamlSource,
+      value: '', // filled from the design by syncFromState below
       language: 'yaml',
       theme: uiTheme === 'light' ? 'vs' : 'vs-dark',
       fontSize: 13,

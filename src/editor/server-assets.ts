@@ -18,6 +18,7 @@ import { projectFolders, createAssetFolder, removeAssetFolder, renameAssetFolder
 import { copyAsset } from '../mcp/engine/asset-copy';
 import { createProject } from '../mcp/engine-project-tools';
 import * as fs from 'fs';
+import { createHash } from 'crypto';
 import * as path from 'path';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8' } as const;
@@ -37,7 +38,7 @@ function json(body: unknown, status: number, refresh?: string | null): Response 
  * the panel, the phone's file manager and the model are looking at one set.
  * Library rows are recognisable by their "lib/" path.
  */
-export function listAssets(projectDir: string, refresh?: string | null): Response {
+export function listAssets(projectDir: string, refresh?: string | null, ifNoneMatch?: string | null): Response {
   try {
     const own = collectAssets(projectDir);
     const shared = collectLibraryAssets();
@@ -48,7 +49,13 @@ export function listAssets(projectDir: string, refresh?: string | null): Respons
       ...own.map(a => a.folder ?? '').filter(Boolean),
       ...projectFolders(projectDir),
     ])].sort();
-    return json({ ok: true, assets: [...own, ...shared], folders, library_folders: libraryFolders() }, 200, refresh);
+    // Revalidated, not re-sent: the listing is ~540 KB for a big project and the
+    // editor asks for it on every open. Unchanged → 304 with no body.
+    const body = JSON.stringify({ ok: true, assets: [...own, ...shared], folders, library_folders: libraryFolders() });
+    const etag = `"a${createHash('sha1').update(body).digest('base64url').slice(0, 20)}"`;
+    const cookie: Record<string, string> = refresh ? { 'Set-Cookie': refresh } : {};
+    if (ifNoneMatch === etag) return new Response(null, { status: 304, headers: { ETag: etag, 'Cache-Control': 'private, no-cache', ...cookie } });
+    return new Response(body, { status: 200, headers: { ...JSON_HEADERS, ETag: etag, 'Cache-Control': 'private, no-cache', ...cookie } });
   } catch (e) {
     return json({ ok: false, error: (e as Error).message, assets: [], folders: [], library_folders: [] }, 500);
   }

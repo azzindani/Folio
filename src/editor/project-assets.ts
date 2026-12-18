@@ -55,7 +55,7 @@ export function wireProjectAssets(host: ProjectAssetHost, designRel: string): vo
  */
 export async function loadFonts(host: ProjectAssetHost, project: string): Promise<void> {
   try {
-    const j = await fetchAssetListing(project, authed(host.readToken())) as { assets?: Array<{ path: string; kind: string }> } | null;
+    const j = await fetchAssetListing(project, authed(host.readToken())) as { assets?: Array<{ path: string; kind: string; sha256?: string }> } | null;
     if (!j) return;
     const fonts = (j.assets ?? []).filter(a => a.kind === 'fonts');
     if (fonts.length === 0) return;
