@@ -14,7 +14,7 @@ import { openPrintWindow } from '../export/print-mode';
 import { AlignToolbar } from '../ui/tools/align-toolbar';
 import { ToolboxManager } from '../ui/tools/toolbox';
 import { KeyboardManager } from './keyboard';
-import { parseDesign, serializeYAML } from '../schema/parser';
+import { loadParser } from '../schema/parser-lazy';
 import { withAnimationMirror } from '../animation/page-animations';
 import { validateDesignSpec } from '../schema/validator';
 import type { DesignSpec, ThemeSpec } from '../schema/types';
@@ -60,7 +60,7 @@ export class EditorApp extends EditorAppBase {
     this.tabBar = new TabBarManager(
       tabBarContainer,
       this.state,
-      (tab) => this.loadFromYAML(tab.yamlSource),
+      (tab) => { void this.loadFromYAML(tab.yamlSource); },
       (_tabId) => { /* handle close — open blank if last tab */ },
     );
 
@@ -129,9 +129,10 @@ export class EditorApp extends EditorAppBase {
       this.state,
       {
         onOpen: (yaml, name, handle) => {
-          this.loadFromYAML(yaml);
-          if (handle) this.setActiveFileHandle(handle as FileSystemFileHandle, yaml);
-          this.state.get().design && (this.state.get().design!.meta.name = name.replace(/\..*$/, ''));
+          void this.loadFromYAML(yaml).then(() => {
+            if (handle) this.setActiveFileHandle(handle as FileSystemFileHandle, yaml);
+            this.state.get().design && (this.state.get().design!.meta.name = name.replace(/\..*$/, ''));
+          }).catch(() => { /* not a design — the file tree reports it */ });
         },
         onSave: () => this.getYAML(),
         onServerSave: () => this.saveToActiveTarget(),
@@ -250,11 +251,8 @@ export class EditorApp extends EditorAppBase {
 
     // File watcher: reload design when YAML is modified externally
     fileWatcher.onChange((_name, content) => {
-      try {
-        this.loadFromYAML(content);
-      } catch {
-        // Invalid YAML from external editor — ignore until it's valid
-      }
+      // Invalid YAML from an external editor: ignore until it is valid.
+      this.loadFromYAML(content).catch(() => undefined);
     });
 
     // MCP live-refresh: when the user opens the editor with `?mcp_url=...`
@@ -294,7 +292,7 @@ export class EditorApp extends EditorAppBase {
           onFileChanged: (yamlContent) => {
             // An MCP edit reloads the design; the page being watched stays on screen.
             const at = this.state.get().currentPageIndex;
-            try { this.loadFromYAML(yamlContent); this.showPage(at); } catch { /* invalid YAML — wait for next event */ }
+            this.loadFromYAML(yamlContent).then(() => this.showPage(at)).catch(() => { /* invalid YAML — wait for next event */ });
             void import('../utils/toast').then(({ showToast }) => showToast('Design updated by MCP', 'info'));
           },
           onError: () => { /* connection blip — EventSource auto-reconnects */ },
@@ -339,7 +337,7 @@ export class EditorApp extends EditorAppBase {
     const url = `/__project_files/${rel.split('/').map(encodeURIComponent).join('/')}`;
     const token = this.readEditorToken();
     try {
-      const r = await (takeEarlyDesign(url) ?? fetch(url, {
+      const r = await (takeEarlyDesign(url) ?? fetch(`${url}?as=json`, {
         credentials: 'include',
         cache: 'no-store',
         headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -349,12 +347,14 @@ export class EditorApp extends EditorAppBase {
         console.warn(`[editor] could not fetch ?file= target: ${r.status} ${url}`);
         return;
       }
-      const yamlContent = await r.text();
+      // JSON when the server pre-parsed it (?as=json): no YAML parser on the open.
+      const parsed = (r.headers.get('content-type') ?? '').includes('json');
+      const body = parsed ? (await r.json() as DesignSpec) : await r.text();
       // Install the asset-URL resolver BEFORE the first render — the canvas
       // caches per-layer SVG, so a resolver installed after loadFromYAML
       // would leave relative image srcs broken until the layer changes.
       this.wireProjectAssets(rel);
-      this.loadFromYAML(yamlContent);
+      if (typeof body === 'string') await this.loadFromYAML(body); else this.loadDesign(body);
       this.showPage(page);
       // Route auto-save (and Ctrl+S) back to this server file so edits persist
       // in the library — no browser file handle needed.
@@ -484,13 +484,15 @@ export class EditorApp extends EditorAppBase {
     requestAnimationFrame(() => requestAnimationFrame(() => this.canvas?.fitToScreen?.()));
   }
 
-  loadFromYAML(yamlSource: string): void {
-    const spec = parseDesign(yamlSource);
-    this.loadDesign(spec);
+  /** Parse and show a design. Async: the YAML parser loads on demand (schema/parser-lazy.ts). */
+  async loadFromYAML(yamlSource: string): Promise<void> {
+    const { parseDesign } = await loadParser();
+    this.loadDesign(parseDesign(yamlSource));
   }
 
-  getYAML(): string {
-    const design = this.state.get().design;
+  async getYAML(): Promise<string> {
+    const { serializeYAML } = await loadParser();
+    const design = this.state.get().design; // read after the await: the latest edit is saved
     if (!design) return '';
     // As authored, never the frame on the canvas (motion-player.ts); the animations mirror refreshed, never the one loaded.
     return serializeYAML(withAnimationMirror(this.motionPlayer.authoredDesign(design)));
@@ -505,7 +507,7 @@ export class EditorApp extends EditorAppBase {
     // Server-backed design (opened from / saved into the library).
     if (this.serverDesignRel) {
       try {
-        await this.putDesignToServer(this.serverDesignRel, this.getYAML());
+        await this.putDesignToServer(this.serverDesignRel, await this.getYAML());
         this.state.set('dirty', false, false);
         showToast('Saved', 'success');
       } catch {
@@ -540,7 +542,7 @@ export class EditorApp extends EditorAppBase {
     const rel = `drafts/designs/${slug}.design.yaml`;
     const { showToast } = await import('../utils/toast');
     try {
-      await this.putDesignToServer(rel, this.getYAML());
+      await this.putDesignToServer(rel, await this.getYAML());
       this.serverDesignRel = rel;
       this.autoSave.setServerSink((y) => this.putDesignToServer(rel, y));
       this.wireProjectAssets(rel);
@@ -629,9 +631,9 @@ export class EditorApp extends EditorAppBase {
     // (CI enforces a 500KB main-bundle budget).
     void import('../ui/dialogs/catalog')
       .then(({ catalogDialog }) => catalogDialog.open({
-        onOpen: (design, label, picks) => {
-          const yaml = serializeYAML(design);
-          this.loadFromYAML(yaml);
+        onOpen: async (design, label, picks) => {
+          const { serializeYAML } = await loadParser();
+          await this.loadFromYAML(serializeYAML(design));
           const current = this.state.get().design;
           if (current) current.meta.name = label.replace(/\..*$/, '');
           // Apply style overlay picks immediately so the canvas matches

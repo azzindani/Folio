@@ -14,13 +14,14 @@
     // Opening a design (?file=): ask for it now, while the app's code is still
     // loading — the app used to request it only once booted (~1.5 s later on a
     // phone). app.ts takes this response (takeEarlyDesign) when the URL matches.
+    // As JSON (?as=json): the open then needs no YAML parser at all.
     (function () {
       try {
         var q = new URLSearchParams(location.search), f = q.get('file'), P = '/home/folio/projects/';
         if (!f || f.indexOf(P) !== 0) return;
         var t = q.get('token') || sessionStorage.getItem('folio_editor_token');
         var u = '/__project_files/' + f.slice(P.length).split('/').map(encodeURIComponent).join('/');
-        window.__folioEarlyDesign = { url: u, res: fetch(u, { credentials: 'include', cache: 'no-store', headers: t ? { Authorization: 'Bearer ' + t } : {} }) };
+        window.__folioEarlyDesign = { url: u, res: fetch(u + '?as=json', { credentials: 'include', cache: 'no-store', headers: t ? { Authorization: 'Bearer ' + t } : {} }) };
       } catch (e) { /* the app fetches it itself */ }
     })();
   </script>

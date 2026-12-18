@@ -130,17 +130,17 @@ describe('FileTreeManager', () => {
     expect(callbacks.onSave).toHaveBeenCalledOnce();
   });
 
-  it('triggerSave calls saveFile with yaml and filename', () => {
+  it('triggerSave calls saveFile with yaml and filename', async () => {
     const ft = new FileTreeManager(container, state, callbacks);
     state.set('design', makeDesign('My Design'));
     ft.triggerSave();
-    expect(saveFile).toHaveBeenCalledWith('yaml: content', 'my-design.design.yaml');
+    await vi.waitFor(() => expect(saveFile).toHaveBeenCalledWith('yaml: content', 'my-design.design.yaml')); // the YAML may come from a promise (lazy parser)
   });
 
-  it('triggerSave uses "design" as fallback name when design is null', () => {
+  it('triggerSave uses "design" as fallback name when design is null', async () => {
     const ft = new FileTreeManager(container, state, callbacks);
     ft.triggerSave();
-    expect(saveFile).toHaveBeenCalledWith('yaml: content', 'design.design.yaml');
+    await vi.waitFor(() => expect(saveFile).toHaveBeenCalledWith('yaml: content', 'design.design.yaml')); // the YAML may come from a promise (lazy parser)
   });
 
   it('clicking Save button calls triggerSave', () => {

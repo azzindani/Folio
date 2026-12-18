@@ -35,7 +35,7 @@ import { createFolder, renameFolder, deleteFolder, type FolderResult } from '../
 import { collectLibrary } from '../mcp/engine/library';
 import { buildLibraryPage, renderCardForDesign } from '../mcp/engine/library-gallery';
 import { serveLibraryThumb } from './server-thumb';
-import { prerenderBlock } from './server-prerender';
+import { prerenderBlock, designJson } from './server-prerender';
 import { loadCollections, allCollections } from '../mcp/engine/library-collections';
 // Front-door guards: IP allow-list ("only me, even if the link leaks, no login"),
 // per-IP rate limit (flood shield), and a concurrency cap on expensive ops
@@ -557,6 +557,10 @@ Bun.serve({
       }
       // ?proxy plays a clip's 720p stand-in when one is built (video-proxy.ts); the clip itself otherwise.
       if (url.searchParams.has('proxy')) target = proxyFor(target) ?? target;
+      if (url.searchParams.get('as') === 'json' && /\.ya?ml$/.test(target)) {
+        const body = designJson(target); // the editor's open, pre-parsed (server-prerender.ts)
+        if (body !== null) return new Response(body, { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...(refresh ? { 'Set-Cookie': refresh } : {}) } });
+      }
       const caching = projectFileCaching(req, url, target);
       if (caching.notModified && !url.searchParams.has('download')) return new Response(null, { status: 304, headers: { ...caching.headers, ...(refresh ? { 'Set-Cookie': refresh } : {}) } });
       const headers: Record<string, string> = { 'Content-Type': mime(target), ...caching.headers };

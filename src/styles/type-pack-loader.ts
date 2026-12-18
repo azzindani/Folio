@@ -1,4 +1,3 @@
-import { load as parseYAML } from 'js-yaml';
 import type { TypePackSpec } from '../schema/types';
 import indexUrl from './type-pack-index.json?url';
 
@@ -66,6 +65,7 @@ export async function loadFullTypePack(id: string): Promise<TypePackSpec | undef
       const res  = await fetch(url);
       if (!res.ok) return undefined;
       const raw  = await res.text();
+      const { load: parseYAML } = await import('js-yaml'); // on demand: not part of the editor's start
       const spec = parseYAML(raw) as TypePackSpec;
       if (!spec || spec._protocol !== 'type-pack/v1') return undefined;
       specCache.set(id, spec);

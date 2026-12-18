@@ -102,3 +102,13 @@ export function prerenderBlock(projectsDir: string, rel: string): Prerendered {
   cache.set(abs, { stamp, out });
   return out;
 }
+
+/**
+ * A design as the editor's state holds it, in JSON (?as=json on the project mount).
+ * The editor's open needs no YAML parser then — js-yaml was the largest JS cost of
+ * a phone's start — and JSON.parse is a fraction of a YAML parse. Same parseDesign
+ * the editor runs, so the object is the one it would have made. null: not parseable.
+ */
+export function designJson(abs: string): string | null {
+  try { return JSON.stringify(parseDesign(fs.readFileSync(abs, 'utf8'))); } catch { return null; }
+}

@@ -355,7 +355,7 @@ Custom themes live in a project's `themes/` and are registered in `project.yaml`
 | `editor/state.ts` | Reactive single source of truth (design, theme, selection, zoom/pan, mode, page index, grid, undo stack ≤100). Observer pattern; `batch()` coalesces. |
 | `editor/app.ts` (+`app-base`) | Bootstrap: builds layout, instantiates managers, loads theme + sample design, wires the file watcher / SSE. |
 | `editor/canvas.ts` (+`-base/-interactions/-draw`) | SVG container, selection overlay, pointer drag/rotate, wheel zoom/pan, smart guides, rulers. |
-| `editor/interactions.ts` | interact.js draggable (snap to grid/edges) + resizable (8 handles). |
+| `editor/interactions.ts` | Align / distribute / flip on the selection (pure state edits). Pointer drag, resize and rotate are `canvas-interactions.ts`. |
 | `editor/keyboard.ts` | All shortcuts (undo/redo, tools, clipboard-as-YAML, group, z-order) — thin wrappers over `layer-actions.ts`. |
 | `editor/layer-actions.ts` | ONE implementation of delete/duplicate/z-order/copy/paste/group/ungroup/lock, shared by keyboard, context menu and panels. |
 | `editor/context-menu.ts` | Right-click canvas menu (duplicate/copy/paste/group/z-order/flip/lock/delete, ⌘ hints, edge-flip positioning). |

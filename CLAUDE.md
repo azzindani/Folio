@@ -140,7 +140,7 @@ Lang:      TypeScript (strict)
 Runtime:   bun --smol — MCP + editor servers run straight from src (NO build step)
 Build:     Vite (editor dist only; build is RAM-heavy → OOMs on tight hosts, avoid)
 Render:    SVG-in-HTML (no Canvas API, no Fabric.js)
-Framework: Vanilla TS (no React/Vue/Svelte) · drag = interact.js · editor = Monaco (lazy)
+Framework: Vanilla TS (no React/Vue/Svelte) · drag = own pointer handling (canvas-interactions.ts) · editor = Monaco (lazy)
 YAML:      js-yaml
 Renderers: marked.js (always) · mermaid/vega-lite/katex/prism (lazy)
 Export:    dom-to-image-more + jsPDF + resvg (vector PDF) + Puppeteer (hi-fi PDF/frames)

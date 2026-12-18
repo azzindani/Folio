@@ -20,7 +20,7 @@ export class FileTreeManager {
   private container: HTMLElement;
   private state: StateManager;
   private onOpen: (yaml: string, name: string, handle: unknown) => void;
-  private onSave: () => string;
+  private onSave: () => string | Promise<string>;
   /** Optional server-backed save. Returns true when it handled the save (so we
    *  skip the legacy file-download fallback), false to fall through to a local
    *  file download. Lets a library/MCP design save back to the server. */
@@ -31,7 +31,7 @@ export class FileTreeManager {
     state: StateManager,
     callbacks: {
       onOpen: (yaml: string, name: string, handle: unknown) => void;
-      onSave: () => string;
+      onSave: () => string | Promise<string>;
       onServerSave?: () => Promise<boolean>;
     },
   ) {
@@ -164,9 +164,8 @@ export class FileTreeManager {
   }
 
   private saveLocal(): void {
-    const yaml = this.onSave();
     const name = (this.state.get().design?.meta.name ?? 'design').replace(/\s+/g, '-').toLowerCase() + '.design.yaml';
-    saveFile(yaml, name)
+    Promise.resolve(this.onSave()).then(yaml => saveFile(yaml, name))
       .then(() => {
         this.state.set('dirty', false);
         import('../../utils/toast').then(({ showToast }) => showToast('Saved', 'success'));

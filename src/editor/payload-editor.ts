@@ -1,5 +1,5 @@
 import { StateManager, type EditorState } from './state';
-import { parseDesign, serializeYAML } from '../schema/parser';
+import { loadParser, type Parser } from '../schema/parser-lazy';
 import { validateDesignSpec } from '../schema/validator';
 type MonacoEditor = import('monaco-editor').editor.IStandaloneCodeEditor;
 type MonacoModule = typeof import('monaco-editor');
@@ -9,6 +9,8 @@ export class PayloadEditor {
   private state: StateManager;
   private editor: MonacoEditor | null = null;
   private monaco: MonacoModule | null = null;
+  /** The YAML parser, loaded with Monaco (schema/parser-lazy.ts); the sync paths run only once the editor exists. */
+  private parser: Parser | null = null;
   private isUpdatingFromState = false;
   private isUpdatingFromEditor = false;
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -38,7 +40,7 @@ export class PayloadEditor {
   }
 
   async init(): Promise<void> {
-    this.monaco = await import('monaco-editor');
+    [this.monaco, this.parser] = await Promise.all([import('monaco-editor'), loadParser()]);
 
     // Configure YAML-like behavior (Monaco doesn't have native YAML mode,
     // but plaintext with custom highlights works)
@@ -76,7 +78,8 @@ export class PayloadEditor {
   }
 
   private syncToState(): void {
-    if (!this.editor || !this.monaco) return;
+    if (!this.editor || !this.monaco || !this.parser) return;
+    const { parseDesign } = this.parser;
 
     const yamlSource = this.editor.getValue();
     this.isUpdatingFromEditor = true;
@@ -113,13 +116,13 @@ export class PayloadEditor {
   }
 
   private syncFromState(): void {
-    if (!this.editor || this.isUpdatingFromEditor) return;
+    if (!this.editor || !this.parser || this.isUpdatingFromEditor) return;
 
     const { design } = this.state.get();
     if (!design) return;
 
     this.isUpdatingFromState = true;
-    const yaml = serializeYAML(design);
+    const yaml = this.parser.serializeYAML(design);
     const currentValue = this.editor.getValue();
 
     if (yaml !== currentValue) {

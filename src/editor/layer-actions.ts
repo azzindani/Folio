@@ -3,7 +3,7 @@
 // surface drives the SAME implementation.
 import { StateManager } from './state';
 import type { Layer } from '../schema/types';
-import { serializeYAML, parseYAML } from '../schema/parser';
+import { loadParser } from '../schema/parser-lazy';
 import { resolveLayers, sourceOptions, carriesRule } from '../renderer/resolve-source';
 import { flatVideo, rippleDelete, splitAtPlayhead } from '../ui/panels/timeline-clips';
 import type { RowTiming } from './motion-pose';
@@ -52,12 +52,14 @@ export function adjustZ(state: StateManager, delta: number): void {
 export function copySelected(state: StateManager): void {
   const layers = state.getSelectedLayers();
   if (layers.length === 0) return;
-  const snippet = serializeYAML(layers.length === 1 ? layers[0] : layers);
-  navigator.clipboard?.writeText(snippet).catch(() => {/* clipboard not available */});
+  // The parser is normally loaded by now (preloaded once a design is up); the await is a microtask.
+  void loadParser().then(({ serializeYAML }) => navigator.clipboard?.writeText(serializeYAML(layers.length === 1 ? layers[0] : layers)))
+    .catch(() => {/* clipboard not available */});
 }
 
 export function pasteFromClipboard(state: StateManager): void {
-  navigator.clipboard?.readText().then(text => {
+  navigator.clipboard?.readText().then(async text => {
+    const { parseYAML } = await loadParser();
     try {
       const parsed = parseYAML<Layer[] | Layer>(text);
       const rawLayers: Layer[] = Array.isArray(parsed) ? parsed : [parsed];

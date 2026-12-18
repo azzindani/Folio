@@ -1,4 +1,3 @@
-import { load as parseYAML } from 'js-yaml';
 import type { PaletteSpec } from '../schema/types';
 // `?url` makes Vite emit the JSON as a hashed static asset rather than
 // inlining it. Keeps the index out of the main bundle so authoring
@@ -76,6 +75,7 @@ export async function loadFullPalette(id: string): Promise<PaletteSpec | undefin
       const res  = await fetch(url);
       if (!res.ok) return undefined;
       const raw  = await res.text();
+      const { load: parseYAML } = await import('js-yaml'); // on demand: not part of the editor's start
       const spec = parseYAML(raw) as PaletteSpec;
       if (!spec || spec._protocol !== 'palette/v1') return undefined;
       specCache.set(id, spec);

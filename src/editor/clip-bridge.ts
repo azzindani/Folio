@@ -7,7 +7,7 @@
 // replace the design on screen as ONE undo step. Nothing here re-implements an edit.
 
 import type { StateManager } from './state';
-import { parseDesign } from '../schema/parser';
+import { loadParser } from '../schema/parser-lazy';
 import { serverHost } from './server-host';
 import { authHeaders } from '../ui/panels/clip-assets';
 
@@ -65,6 +65,7 @@ export async function runClipOp(state: StateManager, op: ClipOp, call: typeof fe
   } catch (e) { return { ok: false, error: `The server did not answer: ${(e as Error).message}` }; }
   if (!reply.ok || typeof reply.content !== 'string') return { ok: false, error: reply.error ?? 'The server refused the edit.', ...(reply.hint ? { hint: reply.hint } : {}) };
   let next;
+  const { parseDesign } = await loadParser(); // on demand: a static import put js-yaml in every editor start
   try { next = parseDesign(reply.content); } catch (e) { return { ok: false, error: `The server's reply did not parse: ${(e as Error).message}` }; }
   // The file IS this design now: one undo step back to what was on screen, and nothing left to save.
   state.set('design', next);

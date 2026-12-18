@@ -9,6 +9,7 @@
  */
 import type { StateManager } from './state';
 import { debug } from '../utils/debug';
+import { loadParser } from '../schema/parser-lazy';
 
 export type Panels = typeof import('./lazy-panels');
 
@@ -40,6 +41,7 @@ export function deferPanel(el: Element | null, state: StateManager, build: (m: P
 
 /** Build every panel still waiting; resolves once they all exist. */
 export function buildDeferredPanels(): Promise<void> {
+  void loadParser().catch(() => undefined); // saves, pastes and file opens then never wait for it
   return Promise.all([...pending].map(run => run())).then(() => undefined);
 }
 

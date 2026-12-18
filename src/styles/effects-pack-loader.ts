@@ -1,4 +1,3 @@
-import { load as parseYAML } from 'js-yaml';
 import type { EffectsPackSpec } from '../schema/types';
 import indexUrl from './effects-pack-index.json?url';
 
@@ -66,6 +65,7 @@ export async function loadFullEffectsPack(id: string): Promise<EffectsPackSpec |
       const res  = await fetch(url);
       if (!res.ok) return undefined;
       const raw  = await res.text();
+      const { load: parseYAML } = await import('js-yaml'); // on demand: not part of the editor's start
       const spec = parseYAML(raw) as EffectsPackSpec;
       if (!spec || spec._protocol !== 'effects-pack/v1') return undefined;
       specCache.set(id, spec);

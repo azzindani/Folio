@@ -60,9 +60,7 @@ describe('PayloadEditor', () => {
     await new Promise(r => setTimeout(r, 0));
     expect(mockMonaco.editor.create).not.toHaveBeenCalled();
     state.set('mode', 'payload', false);
-    await new Promise(r => setTimeout(r, 0));
-    await new Promise(r => setTimeout(r, 0));
-    expect(mockMonaco.editor.create).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(mockMonaco.editor.create).toHaveBeenCalledTimes(1)); // Monaco + the lazy YAML parser
     state.set('mode', 'visual', false);
     state.set('mode', 'payload', false);
     await new Promise(r => setTimeout(r, 0));
