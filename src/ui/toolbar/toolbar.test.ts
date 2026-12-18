@@ -353,7 +353,7 @@ describe('ToolbarManager', () => {
     state.set('design', makeDesign());
     const item = container.querySelector('[data-format="batch"]') as HTMLElement;
     item.click();
-    expect(batchExportDialog.open).toHaveBeenCalled();
+    await vi.waitFor(() => expect(batchExportDialog.open).toHaveBeenCalled()); // the dialog's code loads on first use
   });
 
   it('clicking batch format does nothing when no design', async () => {

@@ -2,10 +2,8 @@ import { type StateManager, type EditorState } from '../../editor/state';
 import { registerServerHost } from '../../editor/server-host';
 import type { EditorApp } from '../../editor/app';
 import { playsAsScenes } from '../../editor/scene-deck';
-import { exportDesign } from '../../export/exporter';
 import { EXPORT_SCALE_PRESETS, defaultScalePreset, getScalePreset } from '../../export/scale-presets';
 import { showToast } from '../../utils/toast';
-import { batchExportDialog } from '../dialogs/batch-export';
 import { exportAsTemplate } from '../../schema/template';
 import { composeTheme } from '../../styles/compose';
 import { chromeIcon } from '../../editor/chrome-icons';
@@ -200,7 +198,8 @@ export class ToolbarManager {
       }
       if (format === 'batch') {
         const { design, currentPageIndex } = this.state.get();
-        if (design) batchExportDialog.open(design, currentPageIndex);
+        // Export code loads on first export: it was ~30 KB of every editor start.
+        if (design) void import('../dialogs/batch-export').then(({ batchExportDialog }) => batchExportDialog.open(design, currentPageIndex));
         return;
       }
       if (format === 'template') {
@@ -301,6 +300,7 @@ export class ToolbarManager {
       const liveElement = (format === 'png' || format === 'pdf')
         ? this.app.getCanvasExportNode() ?? undefined
         : undefined;
+      const { exportDesign } = await import('../../export/exporter');
       await exportDesign(design, { format, theme: composed, scale, liveElement });
       const label = format === 'html-report' ? 'Interactive HTML' : format.toUpperCase();
       const suffix = format === 'png' ? ` (×${scale})` : '';

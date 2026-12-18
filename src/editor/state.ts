@@ -136,6 +136,24 @@ export class StateManager {
     };
   }
 
+  /**
+   * Build something that subscribes, then hand the listeners it added the
+   * current state once, as if every key had just changed. For views built
+   * late (app-panels.ts): made after the design arrived, a panel that draws
+   * only on change would stay blank until the next edit. Opt-in — a replay to
+   * every subscriber would, e.g., mark the design dirty for auto-save.
+   */
+  catchUp<T>(build: () => T): T {
+    const before = new Set(this.listeners);
+    const out = build();
+    const keys = Object.keys(this.state) as (keyof EditorState)[];
+    for (const listener of this.listeners) {
+      if (before.has(listener)) continue;
+      try { listener(this.state, keys); } catch (err) { debug.error('state', 'a late subscriber threw on catch-up', err); }
+    }
+    return out;
+  }
+
   /** True between beginInteraction and the release that ends the drag. */
   isInteracting(): boolean {
     return this.interacting;

@@ -6,7 +6,6 @@
 import type { StateManager } from './state';
 import type { ImageLayer } from '../schema/types';
 import { extractDominantColors } from '../utils/color-extractor';
-import { importSVGFile, parseSVGString } from '../utils/svg-importer';
 import type { ColorPaletteManager } from '../ui/panels/color-palette';
 import { ASSET_DRAG_TYPE, PLACE_EVENT } from './asset-drop';
 
@@ -176,11 +175,13 @@ export class ImageImportHandler {
 
   // ── Import paths ──────────────────────────────────────────────
   async fromSVGFile(file: File): Promise<void> {
+    const { importSVGFile } = await import('../utils/svg-importer'); // on first import, not at editor start
     const r = await importSVGFile(file);
     this.commit(makeLayer(r.dataUrl, r.width, r.height, nextId('svg')), r.colors);
   }
 
   async fromSVGText(text: string): Promise<void> {
+    const { parseSVGString } = await import('../utils/svg-importer');
     const r = parseSVGString(text);
     this.commit(makeLayer(r.dataUrl, r.width, r.height, nextId('svg')), r.colors);
   }

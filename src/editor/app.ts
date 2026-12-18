@@ -1,26 +1,18 @@
 import { takeEarlyDesign, dropInstantPreview } from './early-design';
+import { deferPanel, buildDeferredPanels, buildDeferredAfterFirstDesign } from './app-panels';
 import { subscribeMCPEvents, parseMCPParams } from './mcp-events';
 import { StateManager } from './state';
 import { MotionPlayer } from './motion-player';
 import { CanvasManager } from './canvas';
 import { PayloadEditor } from './payload-editor';
 import { ToolbarManager } from '../ui/toolbar/toolbar';
-import { LayerPanelManager } from '../ui/panels/layer-panel';
-import { PropertiesPanelManager } from '../ui/panels/properties-panel';
-import { DataPanelManager } from '../ui/panels/data-panel';
-import { ScriptPanelManager } from '../ui/panels/script-panel';
-import { ProblemsPanelManager } from '../ui/panels/problems-panel';
 import { FileTreeManager } from '../ui/panels/file-tree';
 import { PageStrip } from '../ui/panels/page-strip';
-import { IconBrowserManager } from '../ui/panels/icon-browser';
-import { FindReplaceManager } from '../ui/panels/find-replace';
 import { PresentationMode } from '../ui/presentation/presentation-mode';
 import { MinimapManager } from '../ui/panels/minimap';
-import { AccessibilityChecker } from '../ui/panels/accessibility-checker';
 import { openPrintWindow } from '../export/print-mode';
 import { AlignToolbar } from '../ui/tools/align-toolbar';
 import { ToolboxManager } from '../ui/tools/toolbox';
-import { CommandPalette } from '../ui/palette/command-palette';
 import { KeyboardManager } from './keyboard';
 import { parseDesign, serializeYAML } from '../schema/parser';
 import { withAnimationMirror } from '../animation/page-animations';
@@ -32,11 +24,7 @@ import { BUILTIN_THEMES } from '../themes/builtin';
 import { TabBarManager } from '../ui/tabs/tab-bar';
 import { ViewportLayoutManager } from '../ui/viewport/viewport-layout';
 import { AutoSaveManager } from './auto-save';
-import { ColorPaletteManager } from '../ui/panels/color-palette';
-import { ComponentLibraryManager } from '../ui/panels/component-library';
-import { AnimationPanel } from '../ui/panels/animation-panel';
 import { ImageImportHandler } from './image-import-handler';
-import { ColorSchemePanelManager } from '../ui/panels/color-scheme-panel';
 import { resolveStyleRefs } from './style-refs';
 import { EditorAppBase } from './app-base';
 import { wireMobileToolbarOverflow } from './mobile-toolbar';
@@ -150,36 +138,19 @@ export class EditorApp extends EditorAppBase {
       },
     );
 
-    this.layerPanel = new LayerPanelManager(
-      this.container.querySelector('.layer-panel')!,
-      this.state,
-    );
-
-    this.propertiesPanel = new PropertiesPanelManager(
-      this.container.querySelector('.properties-content')!,
-      this.state,
-    );
-
-    const dataContainer = this.container.querySelector<HTMLElement>('.data-content');
-    if (dataContainer) this.dataPanel = new DataPanelManager(dataContainer, this.state);
-
-    const scriptsContainer = this.container.querySelector<HTMLElement>('.scripts-content');
-    if (scriptsContainer) this.scriptPanel = new ScriptPanelManager(scriptsContainer, this.state);
-
-    this.problemsPanel = new ProblemsPanelManager(
-      this.container.querySelector('.problems-content')!,
-      this.state,
-    );
-
-    this.iconBrowser = new IconBrowserManager(
-      this.container.querySelector('.icon-browser-content')!,
-      this.state,
-    );
-
-    this.findReplace = new FindReplaceManager(
-      this.container.querySelector('.find-replace-content')!,
-      this.state,
-    );
+    // Panels off the first view: built when shown, or once the design is up (app-panels.ts).
+    const at = (sel: string): HTMLElement | null => this.container.querySelector<HTMLElement>(sel);
+    const st = this.state;
+    const lay = at('.layer-panel'), props = at('.properties-content'), data = at('.data-content'), scr = at('.scripts-content');
+    const prob = at('.problems-content'), icons = at('.icon-browser-content'), find = at('.find-replace-content'), ally = at('.a11y-content');
+    if (lay) deferPanel(lay, st, m => { this.layerPanel = new m.LayerPanelManager(lay, st); });
+    if (props) deferPanel(props, st, m => { this.propertiesPanel = new m.PropertiesPanelManager(props, st); });
+    if (data) deferPanel(data, st, m => { this.dataPanel = new m.DataPanelManager(data, st); });
+    if (scr) deferPanel(scr, st, m => { this.scriptPanel = new m.ScriptPanelManager(scr, st); });
+    if (prob) deferPanel(prob, st, m => { this.problemsPanel = new m.ProblemsPanelManager(prob, st); });
+    if (icons) deferPanel(icons, st, m => { this.iconBrowser = new m.IconBrowserManager(icons, st); });
+    if (find) deferPanel(find, st, m => { this.findReplace = new m.FindReplaceManager(find, st); });
+    if (ally) deferPanel(ally, st, m => { this.a11y = new m.AccessibilityChecker(ally, st); });
 
     this.presentation = new PresentationMode(this.state);
 
@@ -188,16 +159,10 @@ export class EditorApp extends EditorAppBase {
       this.state,
     );
 
-    this.a11y = new AccessibilityChecker(
-      this.container.querySelector('.a11y-content')!,
-      this.state,
-    );
-
     // Color palette — wires pick callback to active color property
-    this.colorPalette = new ColorPaletteManager(
-      this.container.querySelector('.color-palette-content')!,
-      this.state,
-      (hex) => {
+    const pal = at('.color-palette-content');
+    if (pal) deferPanel(pal, st, m => {
+      this.colorPalette = new m.ColorPaletteManager(pal, st, (hex) => {
         // Apply to first selected layer's fill color (best-effort)
         const sel = this.state.getSelectedLayers();
         if (sel.length > 0) {
@@ -206,20 +171,18 @@ export class EditorApp extends EditorAppBase {
             this.state.updateLayer(l.id, { fill: { ...l.fill, color: hex } } as Parameters<typeof this.state.updateLayer>[1]);
           }
         }
-      },
-    );
+      });
+      this.imageImport.setPalette(this.colorPalette);
+    });
 
     // Image import: paste / drag-drop SVG + PNG onto the canvas
     this.imageImport = new ImageImportHandler(this.state);
-    this.imageImport.setPalette(this.colorPalette);
     this.imageImport.wire(this.container);
     this.wireAssetPanel();
 
     // Animation panel
-    const animContainer = this.container.querySelector<HTMLElement>('.animate-content');
-    if (animContainer) {
-      this.animationPanel = new AnimationPanel(animContainer, this.state);
-    }
+    const anim = at('.animate-content');
+    if (anim) deferPanel(anim, st, m => { this.animationPanel = new m.AnimationPanel(anim, st); });
 
     // Timeline panel
     const timelineContainer = this.container.querySelector<HTMLElement>('.timeline-content');
@@ -241,18 +204,12 @@ export class EditorApp extends EditorAppBase {
     }
 
     // Color scheme panel (inside colors tab)
-    const schemeContainer = this.container.querySelector<HTMLElement>('.color-scheme-content');
-    if (schemeContainer) {
-      this.colorSchemePanel = new ColorSchemePanelManager(schemeContainer, hex => {
-        this.colorPalette['onPick'](hex);
-      });
-    }
+    const scheme = at('.color-scheme-content');
+    if (scheme) deferPanel(scheme, st, m => { this.colorSchemePanel = new m.ColorSchemePanelManager(scheme, hex => { this.colorPalette?.['onPick'](hex); }); });
 
     // Component library panel
-    const compContainer = this.container.querySelector<HTMLElement>('.comp-library-content');
-    if (compContainer) {
-      this.componentLibrary = new ComponentLibraryManager(compContainer, this.state);
-    }
+    const comp = at('.comp-library-content');
+    if (comp) deferPanel(comp, st, m => { this.componentLibrary = new m.ComponentLibraryManager(comp, st); });
 
     // Page strip lives in its own resizable section below the canvas
     this.pageStrip = new PageStrip(
@@ -272,8 +229,8 @@ export class EditorApp extends EditorAppBase {
     this.mountLivePreview();
     this.keyboard = new KeyboardManager(this.state, this);
 
-    // Command palette
-    this.commandPalette = new CommandPalette(this.container, this.state, this);
+    // Command palette — no container to watch: built with the other deferred panels.
+    deferPanel(null, this.state, m => { this.commandPalette = new m.CommandPalette(this.container, this.state, this); });
 
     // Payload editor shell — Monaco is fetched only when Payload mode opens
     // viewportArea is cleared by ViewportLayoutManager, so create the container programmatically
@@ -305,6 +262,10 @@ export class EditorApp extends EditorAppBase {
     // /editor/events on the MCP HTTP server and reload the design as soon
     // as a tool call mutates the underlying YAML.
     this.subscribeMCPLiveRefresh();
+    // A phone shows none of the deferred panels at open: build them once the design is up.
+    // Elsewhere they are on screen, so they exist by the time init resolves (folio:ready).
+    if (window.matchMedia?.('(max-width: 767px)').matches) buildDeferredAfterFirstDesign(this.state);
+    else await buildDeferredPanels();
   }
 
   private subscribeMCPLiveRefresh(): void {
