@@ -15,6 +15,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { renderThumb, thumbFileName, pruneStaleThumbs, thumbFingerprint } from '../mcp/engine/library-gallery';
+import { pngToJpeg } from '../mcp/engine/asset-jpeg';
 
 export interface ThumbContext {
   /** Root of the projects directory — thumbs cache under <root>/.library/thumbs. */
@@ -28,8 +29,24 @@ export interface ThumbContext {
 // `Uint8Array<ArrayBuffer>`, not a bare `Uint8Array`: the latter widens to
 // ArrayBufferLike, which a SharedArrayBuffer could back, and so is not a valid
 // BodyInit. The copy at the call site is what makes it a plain ArrayBuffer.
-const png = (body: Uint8Array<ArrayBuffer>, etag: string): Response =>
-  new Response(body, { status: 200, headers: { 'Content-Type': 'image/png', ETag: etag, 'Cache-Control': 'no-cache' } });
+const image = (body: Uint8Array<ArrayBuffer>, etag: string): Response => new Response(body, {
+  status: 200,
+  headers: { 'Content-Type': body[0] === 0xff && body[1] === 0xd8 ? 'image/jpeg' : 'image/png', ETag: etag, 'Cache-Control': 'no-cache' },
+});
+
+/** PNGs above this are tried as JPEG (grain and photos: a 360px card was up to 363 KB as PNG). */
+const JPEG_TRY_BYTES = 48 * 1024;
+
+/**
+ * The smaller of a thumbnail's PNG and a full-chroma JPEG of it. A thumbnail
+ * is drawn on white, so JPEG loses no alpha. On a phone the Library fetches a
+ * screenful of these at once; their size is the wait.
+ */
+export function smallerThumb(body: Buffer): Buffer {
+  if (body.length < JPEG_TRY_BYTES || body[0] !== 0x89) return body;
+  const jpg = pngToJpeg(body, { fullChroma: true });
+  return jpg && jpg.length < body.length ? jpg : body;
+}
 
 /** How long a cache-miss waits for a render slot before answering 503. A
  *  Library page asks for every card's thumbnail at once; rejecting all but the
@@ -67,6 +84,11 @@ export async function serveLibraryThumb(req: Request, url: URL, ctx: ThumbContex
   let body: Buffer | null = null;
   try { if (fs.existsSync(cachePath) && fs.statSync(cachePath).mtimeMs >= mtime) body = fs.readFileSync(cachePath); }
   catch { /* unreadable cache — re-render below */ }
+  // A heavy PNG already cached (before JPEG thumbs existed) is re-encoded once and kept.
+  if (body && body[0] === 0x89 && body.length >= JPEG_TRY_BYTES) {
+    const small = smallerThumb(body);
+    if (small !== body) { body = small; try { fs.writeFileSync(cachePath, body); } catch { /* serve it anyway */ } }
+  }
 
   if (!body) {
     // Cap concurrent renders; a burst of cache-misses queues for a slot rather
@@ -74,7 +96,7 @@ export async function serveLibraryThumb(req: Request, url: URL, ctx: ThumbContex
     if (!(await acquireSlot(ctx.heavy, waitMs))) {
       return new Response('Server busy — retry shortly', { status: 503, headers: { 'Retry-After': '1', 'Cache-Control': 'no-store' } });
     }
-    try { body = renderThumb(abs); } finally { ctx.heavy.release(); }
+    try { body = renderThumb(abs); if (body) body = smallerThumb(body); } finally { ctx.heavy.release(); }
     if (body) {
       try {
         fs.mkdirSync(thumbsDir, { recursive: true });
@@ -87,5 +109,5 @@ export async function serveLibraryThumb(req: Request, url: URL, ctx: ThumbContex
   // Wrap in a fresh ArrayBuffer-backed view: renderThumb's Buffer is typed
   // Buffer<ArrayBufferLike>, which a SharedArrayBuffer could back and so is not
   // a valid BodyInit; a copied Uint8Array always is.
-  return png(new Uint8Array(body), etag);
+  return image(new Uint8Array(body), etag);
 }

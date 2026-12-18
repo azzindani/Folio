@@ -54,7 +54,7 @@ h1{margin:0;font-size:16px;font-weight:600;letter-spacing:-.01em}
 .pop label{display:flex;flex-direction:column;gap:4px;padding:6px 10px;font-size:11px;color:var(--mut)}
 .pop select{height:28px;border:1px solid var(--bd);border-radius:6px;background:var(--panel2);padding:0 6px;font-size:12px}
 .grid{padding:20px 24px 40px;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:18px 16px}
-.card{position:relative;min-width:0}
+.card{position:relative;min-width:0;content-visibility:auto;contain-intrinsic-size:auto 250px}
 .open{text-decoration:none;color:inherit;display:block}
 .thumb{aspect-ratio:4/5;background:var(--panel2);border:1px solid var(--bd);border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden;transition:border-color .12s}
 .card:hover .thumb{border-color:var(--bd2)}
@@ -72,13 +72,14 @@ h1{margin:0;font-size:16px;font-weight:600;letter-spacing:-.01em}
 .when{display:none;color:var(--mut2);font-size:11.5px}
 .ops-t{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:7px;border:1px solid var(--bd);background:var(--panel);color:var(--fg);cursor:pointer;opacity:0;transition:opacity .12s;display:flex;align-items:center;justify-content:center;z-index:2}
 .card:hover .ops-t,.ops-t:focus-visible,.card.menu-open .ops-t{opacity:1}
+.ops-t::before{content:'';width:2.5px;height:2.5px;border-radius:50%;background:currentColor;box-shadow:-4.5px 0 0 currentColor,4.5px 0 0 currentColor}
 @media(hover:none){.ops-t{opacity:1}}
 .card.saving{opacity:.55}
 .card.justadded .thumb{animation:addglow 1.5s ease-out}
 @keyframes addglow{0%,60%{border-color:var(--acc)}100%{border-color:var(--bd)}}
 .empty{display:none;padding:80px 20px;text-align:center;color:var(--mut)}
 body[data-view=list] .grid{grid-template-columns:1fr;gap:0;padding:8px 24px 40px}
-body[data-view=list] .card{display:flex;align-items:center;border-bottom:1px solid var(--bd);padding:8px 0}
+body[data-view=list] .card{display:flex;align-items:center;border-bottom:1px solid var(--bd);padding:8px 0;contain-intrinsic-size:auto 61px}
 body[data-view=list] .card .open{display:flex;align-items:center;gap:14px;flex:1;min-width:0}
 body[data-view=list] .card .thumb{width:44px;height:44px;aspect-ratio:auto;flex:none;border-radius:6px}
 body[data-view=list] .card .meta{padding:0;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) 90px;gap:16px;align-items:center;flex:1}

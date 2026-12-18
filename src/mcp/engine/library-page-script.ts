@@ -17,7 +17,7 @@ var type='',fdir='';
 function J(u,b){return fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(function(r){return r.json().catch(function(){return{};}).then(function(j){if(!r.ok||j.ok===false)throw new Error(j.error||('HTTP '+r.status));return j;});});}
 // ── filter ──
 function apply(){var t=q.value.toLowerCase().trim(),fl=fdir.toLowerCase(),col=colf?colf.value:'',any=false;
-cards.forEach(function(c){var m=(!t||c.dataset.name.indexOf(t)>=0)&&(!type||c.dataset.type===type)&&(!col||c.dataset.col===col)&&(!fl||c.dataset.proj===fl);c.style.display=m?'':'none';if(m)any=true;});
+cards.forEach(function(c){var m=(!t||c.dataset.name.indexOf(t)>=0)&&(!type||c.dataset.type===type)&&(!col||c.dataset.col===col)&&(!fl||c.dataset.proj===fl);var d=m?'':'none';if(c.style.display!==d)c.style.display=d;if(m)any=true;});
 var e=document.getElementById('empty');if(e)e.style.display=any?'none':'block';}
 q.addEventListener('input',apply);
 chips.forEach(function(ch){ch.addEventListener('click',function(){type=ch.dataset.t||'';chips.forEach(function(x){x.classList.toggle('on',(x.dataset.t||'')===type);});apply();});});
@@ -29,7 +29,7 @@ function cmp(a,b){if(sortKey==='name')return a.dataset.nm.localeCompare(b.datase
 if(sortKey==='type')return a.dataset.type.localeCompare(b.dataset.type)||a.dataset.nm.localeCompare(b.dataset.nm);
 if(sortKey==='project')return a.dataset.proj.localeCompare(b.dataset.proj)||a.dataset.nm.localeCompare(b.dataset.nm);
 return (b.dataset.mod||'').localeCompare(a.dataset.mod||'');}
-function sortNow(){cards.slice().sort(cmp).forEach(function(el){grid.appendChild(el);});}
+function sortNow(){var s=cards.slice().sort(cmp),k=grid.firstElementChild,same=true;for(var i=0;i<s.length;i++){while(k&&!k.classList.contains('card'))k=k.nextElementSibling;if(k!==s[i]){same=false;break;}k=k.nextElementSibling;}if(same)return;s.forEach(function(el){grid.appendChild(el);});}
 function setSort(k){sortKey=k;try{localStorage.setItem('folio-lib-sort',k);}catch(e){}if(sortf)sortf.value=k;sortNow();apply();}
 if(sortf)sortf.addEventListener('change',function(){setSort(sortf.value);});
 var viewbs=[].slice.call(document.querySelectorAll('.viewb'));
@@ -49,18 +49,19 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')closePop();}
 addEventListener('scroll',closePop,true);addEventListener('resize',closePop);
 // ── cards ──
 function addColOption(name){if(colf&&![].some.call(colf.options,function(o){return o.value===name;})){var o=document.createElement('option');o.value=name;o.textContent=name;colf.appendChild(o);}
-cards.forEach(function(c){var s=c.querySelector('.mv');if(!s||[].some.call(s.options,function(o){return o.value===name;}))return;var o=document.createElement('option');o.value=name;o.textContent=name;s.insertBefore(o,s.querySelector('option[value="__new__"]'));});}
+var s=document.getElementById('cardcol');if(s&&![].some.call(s.options,function(o){return o.value===name;})){var o2=document.createElement('option');o2.value=name;o2.textContent=name;s.insertBefore(o2,s.querySelector('option[value="__new__"]'));}}
 function busy(c,p){c.classList.add('saving');return p.then(function(j){c.classList.remove('saving');return j;},function(e){c.classList.remove('saving');alert('Could not save: '+(e.message||'error'));return null;});}
-function bindCard(c){var sel=c.querySelector('.mv'),tg=c.querySelector('.ops-t'),ops=c.querySelector('.ops');
-if(sel)sel.addEventListener('change',function(){var to=sel.value,prev=c.dataset.col;
+// One ⋯ menu for every card (library-gallery cardMenu), filled for the card that opened it.
+var ops=document.getElementById('cardops'),opsOpen=document.getElementById('cardopen'),sel=document.getElementById('cardcol'),mc=null;
+function bindCard(c){var tg=c.querySelector('.ops-t');if(!tg||!ops)return;
+tg.addEventListener('click',function(e){e.preventDefault();mc=c;var a=c.querySelector('a.open');if(opsOpen&&a)opsOpen.href=a.href;if(sel)sel.value=c.dataset.col;togglePop(tg,ops);});}
+if(sel)sel.addEventListener('change',function(){var c=mc;if(!c)return;var to=sel.value,prev=c.dataset.col;
 if(to==='__new__'){to=(prompt('New collection name:')||'').trim();if(!to){sel.value=prev;return;}addColOption(to);sel.value=to;}
-busy(c,J('/__library/assign',{design:c.dataset.key,collection:to})).then(function(j){if(j){c.dataset.col=j.collection;sel.value=j.collection;}else sel.value=prev;counts();apply();});closePop();});
-if(!tg||!ops)return;
-tg.addEventListener('click',function(e){e.preventDefault();togglePop(tg,ops);});
-ops.addEventListener('click',function(e){var btn=e.target.closest('button[data-op]');if(!btn)return;closePop();var op=btn.dataset.op,nm=c.querySelector('.nm'),cur=nm?nm.textContent:'',pj=c.querySelector('.proj');
+busy(c,J('/__library/assign',{design:c.dataset.key,collection:to})).then(function(j){if(j){c.dataset.col=j.collection;}counts();apply();});closePop();});
+if(ops)ops.addEventListener('click',function(e){var btn=e.target.closest('button[data-op]');if(!btn||!mc)return;var c=mc;closePop();var op=btn.dataset.op,nm=c.querySelector('.nm'),cur=nm?nm.textContent:'',pj=c.querySelector('.proj');
 if(op==='rename'){var name=(prompt('Rename design:',cur)||'').trim();if(name&&name!==cur)busy(c,J('/__library/manage',{action:'rename',design:c.dataset.key,name:name})).then(function(j){if(!j)return;nm.textContent=name;c.dataset.name=(name+' '+c.dataset.type+' '+(pj?pj.textContent:'')).toLowerCase();c.dataset.nm=name.toLowerCase();});}
 else if(op==='move'){var project=(prompt('Move to which folder?',fdir||'')||'').trim();if(project)busy(c,J('/__library/manage',{action:'move',design:c.dataset.key,project:project})).then(function(j){if(!j||!j.design_path)return;c.dataset.key=String(j.design_path).split('/').slice(-3).join('/');c.dataset.proj=project.toLowerCase();if(pj)pj.textContent=project;apply();});}
-else if(op==='delete'){if(confirm('Delete "'+cur+'"? It moves to .trash (recoverable).'))busy(c,J('/__library/manage',{action:'delete',design:c.dataset.key})).then(function(j){if(j)dropCard(c);});}});}
+else if(op==='delete'){if(confirm('Delete "'+cur+'"? It moves to .trash (recoverable).'))busy(c,J('/__library/manage',{action:'delete',design:c.dataset.key})).then(function(j){if(j)dropCard(c);});}});
 function dropCard(el){el.remove();var i=cards.indexOf(el);if(i>=0)cards.splice(i,1);counts();apply();}
 cards.forEach(bindCard);
 // ── folders ──

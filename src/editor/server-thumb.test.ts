@@ -2,7 +2,9 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { serveLibraryThumb, type ThumbContext } from './server-thumb';
+import { spawnSync } from 'child_process';
+import { encode } from 'fast-png';
+import { serveLibraryThumb, smallerThumb, type ThumbContext } from './server-thumb';
 import { thumbFileName } from '../mcp/engine/library-gallery';
 import { thumbFingerprint } from '../mcp/engine/library-gallery';
 
@@ -139,5 +141,28 @@ describe('the two-layer cache', () => {
     // Falls through to a render, which takes the gate.
     (await serveLibraryThumb(get('d=x'), u(), ctx()));
     expect(acquired).toBe(1);
+  });
+});
+
+describe('smallerThumb', () => {
+  const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
+  const noisePng = (w: number, h: number): Buffer => {
+    const data = new Uint8Array(w * h * 3);
+    let x = 7;
+    for (let i = 0; i < data.length; i++) { x = (x * 1103515245 + 12345) & 0x7fffffff; data[i] = 180 + Math.floor((i / 3) % w / 8) + (x % 6); }
+    return Buffer.from(encode({ width: w, height: h, data, channels: 3 }));
+  };
+
+  it('leaves a small PNG alone', () => {
+    const small = noisePng(16, 16);
+    expect(smallerThumb(small)).toBe(small);
+  });
+
+  it.skipIf(!hasFfmpeg)('serves a grainy thumbnail as the smaller JPEG', () => {
+    const big = noisePng(360, 450);
+    const out = smallerThumb(big);
+    expect(out[0]).toBe(0xff);
+    expect(out[1]).toBe(0xd8);
+    expect(out.length).toBeLessThan(big.length);
   });
 });

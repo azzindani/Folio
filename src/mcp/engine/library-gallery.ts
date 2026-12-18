@@ -131,7 +131,7 @@ function thumbForFile(d: LibraryDesign, thumbsDir: string, relBase: string, budg
   return rel;
 }
 
-function card(d: LibraryDesign, project: string, href: string | null, key: string, col: string, cols: string[]): string {
+function card(d: LibraryDesign, project: string, href: string | null, key: string, col: string): string {
   const dims = d.width && d.height ? `${d.width}×${d.height}` : '';
   const pages = d.pages && d.pages > 1 ? ` · ${d.pages}p` : '';
   const link = d.open_url ?? '#';
@@ -143,23 +143,30 @@ function card(d: LibraryDesign, project: string, href: string | null, key: strin
   const thumb = href
     ? `<img loading="lazy" src="${esc(href)}" alt="" onload="this.parentNode.classList.remove('loading')" onerror="window.__thumbRetry?__thumbRetry(this):this.closest('.card').classList.add('noimg')">`
     : `<div class="ph">${esc(d.type)}</div>`;
-  const opts = cols.filter((c, i, a) => a.indexOf(c) === i)
-    .map(c => `<option value="${esc(c)}"${c === col ? ' selected' : ''}>${esc(c)}</option>`).join('')
-    + `<option value="__new__">+ New collection…</option>`;
   return `<div class="card${aspectCls}" data-name="${esc((d.name + ' ' + d.type + ' ' + project).toLowerCase())}" data-nm="${esc(d.name.toLowerCase())}" data-type="${esc(d.type.toLowerCase())}" data-proj="${esc(project.toLowerCase())}" data-mod="${esc(d.modified)}" data-col="${esc(col)}" data-key="${esc(key)}">
     <a class="open" href="${esc(link)}" target="_blank" rel="noopener">
       <div class="thumb${href ? ' loading' : ''}">${thumb}</div>
       <div class="meta"><span class="nm" title="${esc(d.name)}">${esc(d.name)}</span><span class="sub">${esc(d.type)}${dims ? ` · ${dims}` : ''}${pages}</span><span class="proj">${esc(project)}</span><span class="when">${esc(d.modified.slice(0, 10))}</span></div>
     </a>
-    <button class="ops-t" type="button" title="More" aria-label="More actions" aria-haspopup="menu">${DOTS}</button>
-    <div class="ops pop" role="menu" hidden>
-      <a class="mi" href="${esc(link)}" target="_blank" rel="noopener">Open in editor</a>
-      <button type="button" data-op="rename">Rename…</button>
-      <button type="button" data-op="move">Move to folder…</button>
-      <label>Collection<select class="mv" aria-label="Collection">${opts}</select></label>
-      <hr><button type="button" class="danger" data-op="delete">Delete</button>
-    </div>
+    <button class="ops-t" type="button" title="More" aria-label="More actions" aria-haspopup="menu"></button>
   </div>`;
+}
+
+/**
+ * The card ⋯ menu, ONE for the page, filled for whichever card opened it.
+ * Each card used to carry its own hidden copy — ~20 elements × 360 cards was
+ * most of the page's 9,700 nodes, 6 s of a phone's load (profiled 2026-12-18).
+ */
+function cardMenu(cols: string[]): string {
+  const opts = cols.filter((c, i, a) => a.indexOf(c) === i).map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')
+    + `<option value="__new__">+ New collection…</option>`;
+  return `<div class="ops pop" id="cardops" role="menu" hidden>
+  <a class="mi" id="cardopen" href="#" target="_blank" rel="noopener">Open in editor</a>
+  <button type="button" data-op="rename">Rename…</button>
+  <button type="button" data-op="move">Move to folder…</button>
+  <label>Collection<select class="mv" id="cardcol" aria-label="Collection">${opts}</select></label>
+  <hr><button type="button" class="danger" data-op="delete">Delete</button>
+</div>`;
 }
 
 /** Render ONE card for a design at `designPath` (cheap header read). Used by the
@@ -180,7 +187,7 @@ export function renderCardForDesign(opts: {
     open_url: buildEditorLink(opts.designPath).open_url,
   };
   const key = relKey(opts.root, opts.designPath);
-  return { key, html: card(d, project, opts.thumbHref(key), key, effectiveCollection(key, project, opts.collState), opts.cols) };
+  return { key, html: card(d, project, opts.thumbHref(key), key, effectiveCollection(key, project, opts.collState)) };
 }
 
 /** Build the full Library page HTML. `thumbHref` resolves each card's preview src
@@ -203,7 +210,7 @@ export function buildLibraryPage(opts: {
   flat.sort((a, b) => b.d.modified.localeCompare(a.d.modified));
   const cards = flat.map(({ d, project }) => {
     const key = relKey(opts.root, d.design_path);
-    return card(d, project, opts.thumbHref(d, key, project), key, effectiveCollection(key, project, opts.collState), opts.cols);
+    return card(d, project, opts.thumbHref(d, key, project), key, effectiveCollection(key, project, opts.collState));
   }).join('\n');
   // Partial: just the card markup, for the SSE client's on-reconnect grid swap.
   if (opts.gridOnly) return cards;
@@ -232,6 +239,7 @@ export function buildLibraryPage(opts: {
 <div class="bar2"><div class="types" role="tablist" aria-label="Type">${chips}</div>${ctl}</div></header>
 <div class="grid">${cards}</div>
 <div id="empty" class="empty">No designs match your search.</div>
+${cardMenu(opts.cols)}
 ${assetDrawerMarkup(opts.projects)}
 ${live}<script>${LIBRARY_SCRIPT}</script><script>${ASSET_SCRIPT}</script></body></html>`;
 }
