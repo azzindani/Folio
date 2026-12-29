@@ -1,5 +1,5 @@
 // Report-lab harness: export a .design.yaml report → HTML via the real assembler.
-// Run: npx vitest run tools/report-lab/export-demo.test.ts
+// Run: REPORT_LAB=1 npx vitest run tests/report-lab/export-demo.test.ts
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';

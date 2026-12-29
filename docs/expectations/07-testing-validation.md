@@ -43,8 +43,8 @@ The rig that hardened v0.1.0 — keep it institutional:
 
 ```
 1. mid-size model designs via the harness (harness-claude MCP registration,
-   38 tools visible, plan-mode bypassed)
-2. render EVERY design (tools/audit/render-harness.mjs)
+   21 tools visible, plan-mode bypassed)
+2. render EVERY design (render_preview / export_design)
 3. vision model (Claude) reviews renders — composition, legibility, AI tells
 4. findings → reproduce on live MCP → engine fix + failing-case test
 5. re-run the cluster; wipe suite-* dirs before a clean from-1 run

@@ -5,8 +5,8 @@ import * as path from 'path';
 import yaml from 'js-yaml';
 import { compactYAML } from './yaml-compact';
 
-const SWEEP = path.join(__dirname, '../../scratchpad/bench-sweep');
-const designs = fs.existsSync(SWEEP) ? fs.readdirSync(SWEEP).filter(f => f.endsWith('.design.yaml')) : [];
+const EXAMPLES = path.join(__dirname, '../../examples');
+const designs = fs.readdirSync(EXAMPLES).filter(f => f.endsWith('.design.yaml'));
 
 describe('compact YAML', () => {
   it('parses back to exactly the same data, awkward values included', () => {
@@ -28,10 +28,10 @@ describe('compact YAML', () => {
     expect(text).toBe("layers:\n- {id: bg, type: rect, x: 0, 'y': 0, width: 1080, height: 1080, fill: '#FAF5EC'}\n");
   });
 
-  it.skipIf(!designs.length)('round-trips every benchmark design, in fewer lines', () => {
+  it('round-trips every example design, in fewer lines', () => {
     let before = 0, after = 0;
     for (const f of designs) {
-      const text = fs.readFileSync(path.join(SWEEP, f), 'utf8');
+      const text = fs.readFileSync(path.join(EXAMPLES, f), 'utf8');
       const data = yaml.load(text);
       const out = compactYAML(data);
       expect(yaml.load(out), f).toEqual(data);

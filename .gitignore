@@ -8,20 +8,11 @@ dist-new/
 # Claude Code project state (per-machine)
 .claude/
 
-# Per-session test/audit output — screenshots, results.json, agent batches,
-# the use-case issue tracker — is regenerated per-run and not committed.
-# EXCEPTION: the reusable audit/verification SCRIPTS + docs under tools/audit/
-# (*.mjs, *.md) ARE tracked — they're the toolkit, not the output.
-tools/*
-!tools/audit/
-tools/audit/*
-!tools/audit/*.mjs
-!tools/audit/*.md
-# EXCEPTION: the blind-model harness driver + docs under tools/blind-harness/
-!tools/blind-harness/
-tools/blind-harness/*
-!tools/blind-harness/*.sh
-!tools/blind-harness/*.md
+# Reports written by tests/use-case and tests/report-lab
+tools/
+
+# Working notes and probes — local only
+scratchpad/
 
 # Generated indices — single source of truth is the YAML files under
 # public/styles/ and public/templates/. The four index JSONs are
@@ -70,19 +61,6 @@ desktop.ini
 *.swp
 tmp-screens/
 
-# report-lab screenshot artifacts
-tools/report-lab/out/
-
-# EXCEPTION: the 100-case design suite (drivers + use cases) under tools/harness-suite/
-!tools/harness-suite/
-tools/harness-suite/*
-!tools/harness-suite/*.py
-!tools/harness-suite/*.json
-!tools/harness-suite/*.md
-# but NOT the regenerated run results (results.json, results-old-engine.json,
-# results-prev-<ts>.json, etc. — local run dumps, not source)
-tools/harness-suite/results*.json
-
 # Content plans / spreadsheets — authored source material, NOT code.
 # Book1.xlsx (178 drafted carousels) was force-pushed out of history on
 # 2026-07-20 after landing in this PUBLIC repo. Cache lives outside the
@@ -93,6 +71,8 @@ tests/commissioning/report/
 # Commissioning fixtures are inputs; these are written by the engine at run time.
 tests/commissioning/fixtures/projects/.short-links.json
 tests/commissioning/fixtures/projects/.library/assets/index.json
+tests/commissioning/fixtures/projects/.library/thumbs/
+tests/commissioning/fixtures/projects/**/.mcp_versions/
 tests/commissioning/fixtures/projects/commissioning/designs/_scratch-*.design.yaml
 # Projects the asset-manager spec creates and removes at run time.
 tests/commissioning/fixtures/projects/_scratch-*/
