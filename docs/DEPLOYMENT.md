@@ -448,6 +448,22 @@ Tail it: `docker compose logs -f folio`.
 | `FOLIO_VIDEO_PRESET` | `medium` | x264 preset for mp4 export (`ultrafast` … `veryslow`) |
 | `FOLIO_VIDEO_ENCODER` | `libx264` | `h264_nvenc` · `h264_vaapi` · `h264_videotoolbox`. Falls back to libx264 when the device is unavailable |
 | `FOLIO_VAAPI_DEVICE` | `/dev/dri/renderD128` | Render node for `h264_vaapi` |
+| `FOLIO_GUIDANCE` | `full` | `minimal` drops the house-style steering for instances a frontier model drives |
+| `FOLIO_ASSET_NET` | on | `off` stops all internet asset search and download; the bundled pack still answers |
+| `FOLIO_ASSET_NET_TIMEOUT` / `FOLIO_ASSET_NET_MAX_MS` | `15000` / `180000` | Asset network timeouts, ms |
+| `FOLIO_LIBRARY_DIR` | `<projects>/.library/assets` | Shared asset library location |
+| `FOLIO_MAX_ASSET_BYTES` | `8388608` | Per-file artwork cap |
+| `FOLIO_MAX_ASSETS_TOTAL` | `268435456` | Total assets per project |
+| `FOLIO_MAX_LIBRARY_BYTES` | `1073741824` | Total shared library |
+| `FOLIO_MAX_ASSET_READ` / `FOLIO_MAX_REF_BYTES` | `262144` / `4194304` | `asset_read` text cap / `extract_reference` image cap |
+| `FOLIO_MAX_DESIGN_BYTES` | `20971520` | Design file size cap |
+| `FOLIO_SNAPSHOT_KEEP` | `20` | Restore points kept per design in `.mcp_versions/` |
+| `FOLIO_RASTER_CACHE` | on | `0` turns off the raster cache. `FOLIO_RASTER_CACHE_DIR` (OS temp dir) and `FOLIO_RASTER_CACHE_MB` (`512`) place and cap it |
+| `FOLIO_CHROMIUM` | auto | Chromium used to capture `script` layers |
+| `FOLIO_DIST_DIR` | `./dist` | Built editor the static server serves |
+| `FOLIO_REFRESH_TOKEN_TTL_MS` | `2592000000` (30d) | OAuth refresh-token lifetime |
+| `FOLIO_OAUTH_MAX_BODY_BYTES` / `FOLIO_REMOTE_MAX_BODY_BYTES` | `262144` / `65536` | Body caps: OAuth / presenter remote |
+| `FOLIO_UPDATE_INTERVAL_MS` | daily | How often the release check runs |
 | `FOLIO_SKIP_TESTS` | `0` | `1` skips the test suite during `docker build` |
 | `FOLIO_UI_PORT` / `FOLIO_MCP_PORT` | `4173` / `3333` | Compose: host port mappings |
 

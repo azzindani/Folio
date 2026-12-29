@@ -1,11 +1,9 @@
 # EXPECTATIONS.md — What Folio Must Be
 # The product bar for "graphic-design studio with MCP support"
-# Written 2026-07-07 · basis for REQUIREMENTS.md → GAP-ANALYSIS.md → ROADMAP.md
+# Written 2026-07-07 · the bar, not the status
 
-> This is the **expectation** side of the planning chain. Each area has a
-> detailed file under `docs/expectations/`. Compare against reality in
-> [GAP-ANALYSIS.md](GAP-ANALYSIS.md); execution plan in [ROADMAP.md](ROADMAP.md);
-> must/nice split in [REQUIREMENTS.md](REQUIREMENTS.md).
+> Each area has a detailed file under `docs/expectations/`. What is still open:
+> [BACKLOG.md](BACKLOG.md).
 
 ---
 

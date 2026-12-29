@@ -748,9 +748,9 @@ The MCP path-resolver gates every read/write to the calling user's home director
 | `get_engine_guide` | Load an engine guide section (`quick_ref`/`shorthand`/`layers`/`workflow`/`craft`/…) |
 | `enrich_brief` | Turn a short/vague prompt into a rich content plan — start here when the brief is thin |
 | `create_project` | Scaffold a project (`designs/`, `assets/`, `themes/`, `exports/`, `project.yaml`) |
-| `manage_design` | **op:** list · browse · inspect · rename · duplicate · move · delete · resume · gallery — per-design + whole-library management |
-| `themes` | **op:** list · apply — project theme management |
-| `tasks` | **op:** create · list · resume — multi-page carousel/deck planning + context recovery |
+| `manage_design` | **op:** list · browse · inspect · rename · duplicate · move · delete · resume · gallery · asset_* · resize · reframe · tokens · lineage · restore · measure · duplicate_page · master … — designs, assets and the whole library |
+| `themes` | **op:** list · apply · packs — themes + palette/type/effect packs |
+| `tasks` | **op:** create · list · resume · execute · save_recipe · run_recipe · recipes — page planning, and chains of calls run as one |
 
 ### Tier 2 — Compose (7 tools)
 
@@ -758,7 +758,7 @@ The MCP path-resolver gates every read/write to the calling user's home director
 |---|---|
 | `create_design` | Create a `.design.yaml` (poster or carousel) + an editor `open_url` |
 | `add_layers` | Compose a poster/page in one call via shorthand — prefers presets |
-| `edit_layer` | **op:** add · update · remove · align — single-layer edits + alignment |
+| `edit_layer` | **op:** add · update · remove · align · move · scale · patch_spec · shape · split_text · detach — layer edits |
 | `append_page` | Add one carousel page; returns the next baton |
 | `patch_design` | Dot-path selector edits on a sealed design (`dry_run`, `recolor`) |
 | `seal_design` | Finalize + heal a design; returns the export `next_action` |
@@ -772,10 +772,11 @@ The MCP path-resolver gates every read/write to the calling user's home director
 | `diagnose_design` | Scan for off-canvas / collision / misalignment / invisible-text / weak-hierarchy issues |
 | `export_design` | Export to SVG / PNG / PDF (vector, selectable text) / HTML / PPTX |
 | `open_in_editor` | Tokenized, live-refreshing editor link |
-| `templates` | **op:** list · slots · inject · export · save_component · batch — 432-template catalog + reusable components |
-| `report` | **op:** generate · report op:bind_data · validate · export · formula · debug — interactive data reports |
-| `presentation` | **op:** create · export · remote · collab — slide decks + live presenting/collab |
-| `animation` | **op:** timeline · keyframe · export — motion timeline + GIF/MP4/WebM |
+| `templates` | **op:** list · slots · inject · export · save_component · components · batch — 432-template catalog + reusable components |
+| `report` | **op:** generate · customize · bind_data · validate · export · formula · debug — interactive data reports |
+| `presentation` | **op:** create · customize · export · remote · collab — slide decks + live presenting/collab |
+| `animation` | **op:** 34 ops — storyboard, sequence, camera, text, video, audio, captions, export … ([MOTION.md](docs/MOTION.md)) — motion + SVG/HTML/GIF/MP4/WebM |
+
 ---
 
 ## Workflow Reference
@@ -977,7 +978,7 @@ Folio/
 │   │   ├── shorthand-parser.ts  ← facade → shorthand-{helpers,presets,sections,background,expand,…}.ts
 │   │   ├── engine/
 │   │   │   ├── utils.ts         ← resolvePath, snapshot, readYAML, writeYAML, okResult, errResult
-│   │   │   ├── guide.ts         ← 5-section engine reference guide (~200 tokens/section)
+│   │   │   ├── guide.ts         ← 16-section engine reference guide (~200 tokens/section)
 │   │   │   ├── svg-export.ts    ← server-side SVG renderer (jsdom + renderer.ts)
 │   │   │   ├── task.ts          ← carousel task file CRUD + next-action baton
 │   │   │   └── coerce.ts        ← input coercion helpers

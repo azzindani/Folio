@@ -29,7 +29,9 @@
 - Expectation additions: asset visibility per project (§03), design count +
   last-modified sort, and "duplicate into project X".
 
-## 3. Tier-1 UX backlog (from UX_ROADMAP — expected CLOSED for v1)
+## 3. Tier-1 UX (the bar set for v1)
+
+> Written before these were built; "today" below means July 2026. Open work: [BACKLOG.md](../BACKLOG.md).
 
 | Item | Why it matters |
 |---|---|

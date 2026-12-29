@@ -6,6 +6,17 @@ Motion you can direct, and pixels you can push — the After Effects and Photosh
 
 ### Added
 
+- **Footage** — `video` layers and `animation(op:video)`: trim, cut, speed ramps,
+  freeze, crop/pan, grade, green-screen key, transitions; the same edits by hand in
+  the editor. Soundtracks, beat detection and captions.
+- **Continuous composition** — `op:storyboard`, markers, spans, precomps, a world
+  camera, parenting, motion blur, 2.5D depth. See `docs/COMPOSITION.md`.
+- **`script` and `table` layers** — seeded, frame-clocked code; a static table that
+  draws the same in PNG, PDF and the browser.
+- **`manage_design`** ops `measure`, `duplicate_page`, `master`, `reframe`, and asset
+  search/fetch with a shared library. **`tasks`** `execute` and saved recipes.
+- **Rich text** — hanging indents, paragraph spacing, marker highlights, underlined runs.
+
 - **Keyframe engine v2** (`src/animation/easing.ts`, `keyframe-css.ts`) — 30+ easing
   curves (Penner family, back/elastic/bounce, `cubic-bezier`, `steps`), per-keyframe
   `easing` and `hold`, new channels `scale_x scale_y skew_x skew_y blur draw`,
@@ -30,6 +41,10 @@ Motion you can direct, and pixels you can push — the After Effects and Photosh
 
 ### Changed
 
+- **Editor** — new chrome (File menu, floating tools, compact inspector, docked asset
+  picker), a sequence editor under the canvas, and a much lighter phone load.
+- **Exports** — PDF pages rasterize in parallel; raster work is cached by content.
+- **Docs** — finished plans removed; open work lives in `docs/BACKLOG.md`.
 - `generateKeyframeCSS` now always emits an explicit 0% frame and per-step
   `animation-timing-function`; the shorthand runs `linear` and the curve lives on the
   steps. `transform-origin` follows `playback.anchor` (default `50% 50%`).

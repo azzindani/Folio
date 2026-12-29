@@ -34,8 +34,7 @@ Three ways:
    ```
    Opening it loads the design and wires up live refresh in one click. The design must
    live under `FOLIO_PROJECTS_DIR` for the editor to serve it.
-2. **File tree panel** — browse and open `.design.yaml` / `.template.yaml` /
-   `.component.yaml` from within the editor.
+2. **File menu** — Open, or the Design Library (every project, with thumbnails).
 3. **Local file** (dev / desktop Chrome) — the File System Access API opens any file;
    other browsers fall back to `<input type=file>` + download.
 
@@ -148,13 +147,18 @@ SVG-in-HTML — vector-native, pixel-perfect at any zoom.
 
 ## 5. PANELS
 
+**Layout.** A **File** menu sits under the Folio mark (new, open, save, add page,
+catalog, Design Library). The tool bar floats over the foot of the canvas; its six
+shape tools fold into one button with a flyout. With nothing selected the inspector
+is the **Design** panel: name, size and theme. The formula bar appears only with a
+selection. Off-screen panels load on first use.
+
 | Panel | Function |
 |---|---|
 | **Layer** | Layers grouped by z-band (background/structural/content/overlay/foreground); virtual scroll (200+ layers); click to select, drag to reorder, double-click to rename |
 | **Properties** | Context-aware per layer type: position, size, fill, stroke, radius, effects, transform (z/opacity/rotation/flip), blend mode — live-updates the canvas. Flow-report layers expose **Span + Height** instead of x/y |
 | **Problems** | Validation errors/warnings with layer ID + message; click to select the offender; re-runs on every change |
-| **File tree** | Open `.design.yaml` / `.template.yaml` / `.component.yaml` |
-| **Assets** | Full file manager over the project store + shared library — folder tree, breadcrumb, sortable columns, details/icons views, multi-select (click · ctrl · shift · Ctrl+A), right-click menu, F2 rename, Del delete, drag files in to upload, drag rows onto a folder to move, ⛶ for a full window. Opens standalone (project picker) — no design needs to be loaded. Double-click places an image as a layer. Same store the MCP `manage_design {op:asset_*}` tools use |
+| **Assets** | A docked picker in the left rail: This project / Shared tabs, search, tiles you drag onto the canvas, Upload, Manage. **Manage** opens the full file manager (folders, sorting, multi-select, rename, delete, drag to move or upload) as a window over the editor. Same store as `manage_design {op:asset_*}` |
 | **Page strip** | Page thumbnails — click to navigate; **+** adds a page; right-click for duplicate / move left·right / rename / delete. Paging starts from any design: adding a page to a single-page poster converts it to multi-page |
 | **Timeline** | See §5.1b — a dock under the canvas (a sheet on a phone). Scrubber + per-layer tracks on the SCENE clock: keyframes where they play (delay and precomp clocks applied; a click on the ruler writes the keyframe in the track's own time), a band for a layer's in/out window, the stretch a track moves (dashed while it loops), a link follower's replayed keys as hollow diamonds, badges ⟲ loop · ↳ link · ⏱ clock, and a **Shots** strip of the page's markers. Time is editable (`timeline-edit.ts`): drag a band edge to move a layer's in/out point (a layer that lives the whole scene has its handles waiting at the ends of its row; back to the start / out to the end removes the point; a precomp child's point is written on its own clock); click a marker to jump, drag to move it, double-click to rename, right-click to remove; **+** in the Shots header adds one at the playhead (so does a double-click on empty strip). Labels stop at the next marker. Drags snap to 0, the end, the playhead and the markers; each edit is one undo step. A marker is a label — moving it retimes nothing. Rows cover every layer that plays in time: keyframes, a path, a window or a link. The panel class loads on its own chunk; its pure half (`timeline-model.ts`) stays in the main bundle for the player and canvas |
 | **Payload (Monaco)** | VS Code's editor (lazy-loaded) over the raw YAML — inline validation, syntax highlighting, **bidirectional sync** with the canvas (300ms debounce, re-entrancy-guarded) |
@@ -248,6 +252,9 @@ transforms and the Scripts panel manages report scripts. See [REPORT_ENGINE.md](
 | `Ctrl+K` / `/` | Command palette | `Ctrl+S` | Save (to server / library) |
 | `Ctrl+Alt+N` | New blank design | `Esc` | Clear selection / close palette |
 | `Delete` | Delete selection | `Shift+T` | Show / hide the timeline |
+| `H` | Pan tool | `P` | Pen tool |
+| `F` | Frame tool | `I` | Eyedropper |
+| `S` | Split clip at the playhead | `Ctrl+P` | Print |
 
 Clipboard copies layers **as YAML**, so you can paste between designs or into the
 Monaco panel.

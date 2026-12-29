@@ -1,12 +1,13 @@
 # CLAUDE.md — Folio Design Engine
 # Local-first YAML graphic design engine | LLM-first architecture
-# v0.1.0 | Phases 1–5 shipped · MCP deployed (folio.example.com)
+# v0.1.2 + unreleased work on main · MCP deployed (folio.example.com)
 
 > Full docs live in docs/ — see docs/README.md for the index. Key: docs/ARCHITECTURE.md
 > (architecture + full module index), docs/MCP.md + docs/TOOLS.md (MCP engine + tools),
 > docs/DEPLOYMENT.md (deploy + endpoints), docs/INTEGRATIONS.md (claude.ai/Claude
 > Code/LM Studio/harnesses), docs/EDITOR.md (visual editor), docs/DESIGN.md (payload format),
-> docs/MOTION.md (keyframe engine v2, motion presets, scene ops, pixel pipeline).
+> docs/MOTION.md (keyframe engine v2, motion presets, scene ops, pixel pipeline),
+> docs/BACKLOG.md (the ONE list of open work — delete a row when it ships).
 
 ---
 
@@ -138,7 +139,7 @@ Full spec: docs/DESIGN.md. Full architecture: docs/ARCHITECTURE.md.
 ```
 Lang:      TypeScript (strict)
 Runtime:   bun --smol — MCP + editor servers run straight from src (NO build step)
-Build:     Vite (editor dist only; build is RAM-heavy → OOMs on tight hosts, avoid)
+Build:     Vite (editor dist only; ~3 GB heap → check free -h first)
 Render:    SVG-in-HTML (no Canvas API, no Fabric.js)
 Framework: Vanilla TS (no React/Vue/Svelte) · drag = own pointer handling (canvas-interactions.ts) · editor = Monaco (lazy)
 YAML:      js-yaml
@@ -155,7 +156,8 @@ FOLIO_MODE=both → http-server.ts :3333 (MCP HTTP API) + static-server.ts :4173
                   dispatched by scripts/docker-entrypoint.sh (modes: ui · mcp · both)
 Auth:    HS256 JWT (src/mcp/jwt.ts) — falls back to FOLIO_API_KEY; editor ?token=<key> → cookie
 Deploy:  docker cp src/mcp/<file> folio:/app/src/mcp/<file> && docker restart folio  (~4s, no build)
-         editor-side changes need a dist rebuild (avoid — OOMs the host)
+         editor-side changes need a dist rebuild (check free -h, then copy dist in)
+         recreate = docker commit folio folio:latest FIRST, else cp'd files are lost
 Harness: tools/harness-suite/run_live.py drives the live model session (see docs/INTEGRATIONS.md)
 ```
 
@@ -163,14 +165,15 @@ Harness: tools/harness-suite/run_live.py drives the live model session (see docs
 
 ## 3. CODE MAP
 
-Where things live (full per-module index in docs/ARCHITECTURE.md — 407 .ts files):
+Where things live (module map in docs/ARCHITECTURE.md — ~1,150 .ts files, half of them tests):
 
 ```
 src/schema/    parse · validate · types        (types.ts = facade → siblings)
 src/engine/    token-resolver · shorthand-expander · component-resolver
 src/renderer/  SVG render + layer/fill/effects  (layer-renderers.ts = facade)
 src/editor/    editor app · canvas · state · keyboard · static-server.ts
-src/export/    PNG · vector/hi-fi PDF · Lottie · animation · presentation · report
+src/export/    PNG · vector/hi-fi PDF · PPTX · GIF/MP4/WebM · audio mix · captions ·
+               presentation · report
 src/mcp/       MCP surface (21 consolidated tools) — http-server.ts (entry) ·
                tier{1,2,3}/registry.ts (tool defs) · handlers.ts + dispatch.ts
                (op-multiplexed routing onto engine fns) · tool-remap.ts (old→new
@@ -181,10 +184,11 @@ src/mcp/       MCP surface (21 consolidated tools) — http-server.ts (entry) ·
                engine/guide.ts (model steering) · craft.ts · ai-slop-lint.ts · jwt.ts
 src/ui/        editor panels · command palette · align/toolbox tools
 src/report/    interactive report: data-loader · aggregator · binder · navigation
-src/animation/ easing (30+ curves) · keyframe-engine · keyframe-css (SVG/CSS player)
+src/animation/ easing (30+ curves) · keyframe-engine · timeline-resolve · clip-* (footage)
 src/mcp/engine/motion-*.ts   presets · sequence/track/clear · merge · frame · timeline-ascii
 src/utils/image-{adjust,geometry,filters}.ts + src/mcp/engine/asset-process*.ts  pixel pipeline
-src/{scripting,collab,fs,themes}/   as named
+src/mcp/engine/{asset-*,diagnose-*}.ts   asset store/search · design checks
+src/scripting/ =formula + script-layer runtime · src/{collab,fs,themes}/ as named
 ```
 
 RULE: edit the real sibling, NOT the facade. Any file pushing 700 lines → split.

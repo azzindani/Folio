@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — Folio Design Engine
 
-> System architecture reference. Current as of v0.1.0 (post 700-line-budget split).
+> System architecture reference. Current as of 2026-12-29.
 > Companion docs: [MCP.md](MCP.md) · [TOOLS.md](TOOLS.md) · [DEPLOYMENT.md](DEPLOYMENT.md) · [INTEGRATIONS.md](INTEGRATIONS.md) · [EDITOR.md](EDITOR.md) · [DESIGN.md](DESIGN.md) · [REPORT_ENGINE.md](REPORT_ENGINE.md)
 
 ---
@@ -61,7 +61,7 @@ Folio/
 │   ├── export/           ← SVG/HTML/PDF/animation/presentation/collab/remote
 │   ├── report/           ← interactive-report data loader, aggregator, binder
 │   ├── animation/        ← keyframe engine, CSS generator, transitions
-│   ├── scripting/        ← =formula evaluator
+│   ├── scripting/        ← =formula evaluator + `script` layer runtime (seeded, frame-clocked)
 │   ├── fs/               ← file access + watcher (browser)
 │   ├── themes/           ← 17 built-in themes
 │   ├── templates/        ← starter templates
@@ -85,7 +85,7 @@ API is unchanged. When editing, go to the real sibling module, not the facade:
 |---|---|
 | `src/mcp/engine.ts` | `engine-{project,layer,edit,export,report,runtime,template}-tools.ts` + `engine/{reference,enrich,library,library-gallery,library-manage}.ts` + `engine-finalize-{geom,text,legibility,autoplace,pages,charts,presets,dedupe}.ts` |
 | `src/mcp/shorthand-parser.ts` | `shorthand-{helpers,presets-a,presets-b,presets-c,presets-cards,presets-map,presets-news,presets-seq,sections,background,doodles,expand,recover,diagnose}.ts` |
-| `src/renderer/layer-renderers.ts` | `layer-renderers-{shared,shapes,embed,layout}.ts` |
+| `src/renderer/layer-renderers.ts` | `layer-renderers-{shared,shapes,embed,layout,connector,script,video}.ts` |
 | `src/schema/types.ts` | `types/{primitives,layers,document}.ts` (barrel) |
 
 Stateful editor/UI classes were split with an **abstract base class** the public
@@ -270,7 +270,11 @@ Server-side export (MCP export_design):  src/mcp/engine-export-tools.ts
 
 Report / presentation export:  src/export/{html,presentation}-assembler.ts
    design + datasets + window.Folio runtime → one self-contained .html
-Animation export:  src/export/animation-export.ts → GIF/MP4/WebM (Puppeteer+ffmpeg)
+Animation export:  src/export/animation-export.ts
+   SVG/HTML  keyframe CSS inlined into the render, in-process
+   GIF       streamed in-process (gif-*.ts); MP4/WebM frames piped to ffmpeg
+   raster    resvg child processes (utils/raster-pool.ts) + content cache (raster-cache.ts)
+   footage   clips composited by ffmpeg (footage-*.ts) · sound mixed in (audio-{plan,mux}.ts)
 Lottie:  src/export/lottie-export.ts
 ```
 
@@ -295,12 +299,25 @@ fully clears on theme change, zoom, or canvas resize.
 **Determinism invariant:** the same YAML must produce identical SVG on repeated calls
 — no `Math.random()` / `Date.now()` in the render path (seed by layer id instead).
 
-**Layer types (35):** `rect circle ellipse path polygon polyline line text image icon
-component component_list mermaid chart code math group qrcode auto_layout
+**Layer types (38):** `rect circle ellipse path polygon polyline line text image video
+icon component component_list mermaid chart code math group qrcode auto_layout
 interactive_chart interactive_table rich_text kpi_card map embed_code popup particle
-button tabs accordion filter_bar toggle tooltip callout progress`. The `interactive_*`,
+button tabs accordion filter_bar toggle tooltip callout progress script table`. The `interactive_*`,
 `rich_text`, `kpi_card`, and the component group (`button/tabs/accordion/filter_bar/
 toggle/tooltip/callout/progress`) power flow-layout reports — see [REPORT_ENGINE.md](REPORT_ENGINE.md).
+
+---
+
+### 5.1 Motion (`src/animation/`, `src/mcp/engine/motion-*.ts`)
+
+| Part | Modules |
+|---|---|
+| Curves + keyframes | `easing.ts` · `keyframe-engine.ts` · `keyframe-css.ts` · `keyframe-segments.ts` |
+| One resolved timeline for every player | `timeline-resolve.ts` · `clock-time.ts` · `lifespan.ts` |
+| Footage | `video-clip.ts` · `video-time.ts` · `clip-{edit,crop,color,key,transition}.ts` |
+| MCP ops | `mcp/engine/motion-*.ts` (one family per op) · `asset-*.ts` (store, search, pixels) · `diagnose-*.ts` (checks) |
+
+Authoring guide: [MOTION.md](MOTION.md).
 
 ---
 

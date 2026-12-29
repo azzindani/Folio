@@ -152,12 +152,12 @@ guaranteeing text-over-photo contrast. Target: a photo-bearing brief
 produces examples/-level output where the PHOTO is the design's dominant
 element, not a pasted rectangle.
 
-## 9. What is NOT in scope for assets v1
+## 9. What is NOT in scope
 
 ```
-✗ image editing (retouch, background removal) — treatments only
-✗ external DAM/stock integrations (Unsplash etc.) — operator uploads; the
-  https-fetch ingest is the hook if wanted later
-✗ video assets — animation pipeline consumes designs, not clips
 ✗ per-asset ACLs — project sandbox + token auth is the boundary
 ```
+
+Image editing, stock search and video assets were out of scope for v1 and have
+since shipped: `manage_design` ops `asset_process`, `asset_search`, `asset_fetch`,
+and `animation {op:"video"}`.

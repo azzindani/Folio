@@ -25,18 +25,18 @@ tools stay 1:1; the long tail is folded into **multiplexed tools** that take an
 | 2 Compose | create_design, add_layers, **edit_layer**, append_page, patch_design, seal_design, extract_reference | 7 |
 | 3 Output + Advanced | render_preview, diagnose_design, export_design, open_in_editor, **templates**, **report**, **presentation**, **animation** | 8 |
 
-**Multiplexed tools (bold) — `op` map**
+**Multiplexed tools (bold) — every `op`**
 
-| Tool | ops → former tool |
+| Tool | ops |
 |---|---|
-| `manage_design` | list→list_designs · browse→browse_library · inspect→inspect_design · rename→rename_design · duplicate→duplicate_design · move→move_design · delete→delete_design · resume→resume_design · gallery→export_library_gallery · icon_search→(new) · get_spec→(new) · resize→(new) · tokens→(new) · lineage→(new) · restore→(new) · style_history→(new) |
-| `themes` | list→list_themes · apply→apply_theme · packs→(new) catalog packs |
-| `tasks` | list→list_tasks · create→create_task · resume→resume_task · execute · save_recipe · run_recipe · recipes |
-| `edit_layer` | add→add_layer · update→update_layer · remove→remove_layer · align→align_layers · patch_spec→(new) |
-| `templates` | list→list_templates · slots→list_template_slots · inject→inject_template · export→export_template · save_component→save_as_component · components→(new) · batch→batch_create |
-| `report` | generate→generate_report · customize→(new) · bind_data→bind_data · validate→validate_report · export→export_report · formula→set_formula_context · debug→debug_formula |
-| `presentation` | create→create_presentation · customize→(new) · export→export_presentation · remote→setup_remote_presenter · collab→setup_collab |
-| `animation` | timeline→inspect_timeline · keyframe→add_keyframe · export→export_animation |
+| `manage_design` | list · browse · inspect · rename · duplicate · move · delete · resume · gallery · asset_add · asset_process · asset_list · asset_delete · asset_move · asset_read · asset_write · asset_search · asset_fetch · asset_promote · icon_search · get_spec · resize · reframe · tokens · lineage · restore · style_history · measure · duplicate_page · master |
+| `themes` | list · apply · packs |
+| `tasks` | create · list · resume · execute · save_recipe · run_recipe · recipes |
+| `edit_layer` | add · update · remove · align · move · scale · patch_spec · shape · split_text · detach |
+| `templates` | list · slots · inject · export · save_component · components · batch |
+| `report` | generate · customize · bind_data · validate · export · formula · debug |
+| `presentation` | create · customize · export · remote · collab |
+| `animation` | presets · storyboard · sequence · track · motion · motion_path · text · wiggle · camera · morph · precomp · link · parent · null · motion_blur · markers · span · retime · loop · drive · depth · keyframe · frame · preview · timeline · lint · clear · export · export_status · scene · audio · video · beats · captions |
 
 ---
 
@@ -45,7 +45,7 @@ tools stay 1:1; the long tail is folded into **multiplexed tools** that take an
 Guidance, project setup, design/library management, theming, multi-page tasks.
 
 ### `get_engine_guide`
-Load an engine guide section (default `quick_ref`, ~200 tokens). Sections: quick_ref, shorthand, layers, workflow, reference, craft, anti_slop, color, type, ux_laws, a11y.
+Load an engine guide section (default `quick_ref`, ~200 tokens). Sections: quick_ref, shorthand, layers, workflow, reference, assets, style, motion, source, craft, anti_slop, color, type, ux_laws, a11y, marks.
 
 ### `enrich_brief`
 **START HERE for a short/vague prompt.** Turns a one-line idea into a rich content plan (preset + block/field outline; for a carousel, a per-page arc with one shared palette). Returns research queries for factual topics. → then create_design / `tasks {op:create}` + add_layers / append_page.
@@ -73,6 +73,21 @@ Find, inspect and manage designs + the whole library. **Req:** `op`.
 - `resize` (req `design_path`, `width` and/or `height`; `dry_run`) — **the customize twin for `create_design`'s shape.** A preset carrying a spec is REBUILT for the new canvas (a real re-layout at the new proportions); everything else is uniformly scaled and centred, never stretched. Turns a 1080×1080 poster into 1080×1350 without rebuilding it. Says plainly when nothing carried a spec and scaling was all it could do.
 - `get_spec` (req `design_path`; `page_id`, `layer_id`) — read back the SPECS the design was authored from, not its expanded output. A preset stores the intent that built it (`{type:"sections", title, blocks:[…], accent}`) beside the ~30 layers it generated, so a later session evolves the page instead of rebuilding it. The sparse view: read it, then `edit_layer {op:"patch_spec"}`. Hand-placed layers have none and need none.
 - `icon_search` (`query`, `limit`) — look a bundled icon name UP instead of guessing. An unknown name renders as a blank fallback circle you cannot see. No query → the total + a starter set by kind; a query → ranked names, whether the name you hold `resolves_to` a real glyph, and concept bridging (`cargo` → package, truck). Never returns an empty list. Icons take the layer `color` (`currentColor` by default) — set it on a dark canvas.
+
+**Assets** (project store + shared library; `lib/…` paths resolve from any project)
+- `asset_add` (req project_path, name, `data` or `source_path`) — store a file; `process` runs pixel work on the way in. Returns size, dominant colours and a ready image-layer stub.
+- `asset_process` (req project_path, asset_path, process) — run a pixel recipe on a stored asset into a new PNG. Recipe: guide section `assets`, [MOTION.md](MOTION.md).
+- `asset_list` (req project_path; `scope`, `search`, `kind`, `folder`) — what this project can use, with size, colours, luminance and alt. Run before `asset_search`.
+- `asset_search` (`what` = photo·illustration·diagram·icon·font·logo·sound·music·clip) — openly licensed sources; nothing downloaded.
+- `asset_fetch` (req project_path, ref) — download one result into the shared library with its licence recorded.
+- `asset_read` / `asset_write` — read a stored text asset (or a clip, as one storyboard image); write a brief, notes or CSV to `assets/docs/`.
+- `asset_move` · `asset_promote` (project → shared library, designs repointed) · `asset_delete` (to `.trash/`).
+
+**Pages, frames and text**
+- `reframe` (req design_path, `aspect` or width+height) — the same piece in another frame, as a new design with its blocks re-seated.
+- `measure` (req text or spans, font, size — or design_path + layer_id) — real line breaks, widths and height before you place text.
+- `duplicate_page` (req design_path, page_id; `rename_ids`) — copy a carousel page right after itself.
+- `master` (req design_path; `below`, `above`, `skip`) — elements every page shares, stamped as locked groups; `{page}` / `{pages}` in text.
 
 ### `themes`  ·  *op-multiplexed*
 **Req:** `op` (`project_path` req for list/apply, NOT packs).
@@ -114,6 +129,8 @@ Single-layer edits (use add_layers for bulk). **Req:** `op`, `design_path`. Pass
 - `move` (req layer_id|layer_ids + one of `dx`/`dy`, `x`/`y` = the block's new top-left, `to` = center|center_h|center_v on the canvas) — moves the selection **as drawn**, as one block (`src/mcp/engine-transform-tools.ts`). The block is measured by `drawnBox`: a group is where its children draw, not its declared box (a preset group claims the whole canvas). The revise step after `diagnose_design review:true` names the empty area or the off-centre weight. Found live: a revision that moved a group left its children behind.
 - `scale` (req layer_id|layer_ids + `factor` | `width` | `height` = the size the block should draw at; `anchor` center|top_left|top|top_right|left|right|bottom_left|bottom|bottom_right) — `scaleSubtree` about the anchor: boxes, endpoints, paths, polygons and the lengths with them (font size, stroke, radius, gap). Both reply `before`/`after` boxes and snapshot first. A layer NAMED inside a LOCKED group is edited like any other and listed under `in_locked_group` (as are update, remove and align) — the lock keeps the engine's heal passes and whole-page ops off the group, not a named edit.
 - `patch_spec` (req layer_id, changes; `dry_run`) — **edit a preset's intent and re-render it in place.** A preset group is ~30 generated layers; changing "three blocks not five" or the accent is one call here instead of thirty edits or a rebuild. Objects merge key by key, arrays replace wholesale, `null` deletes. Read the current spec with `manage_design {op:"get_spec"}` first. Regenerating discards direct edits to the generated children — it warns before it does, and `dry_run` shows the diff.
+- `shape` (`shape_op` = offset|outline_stroke|blend) — path operations. `split_text` (req layer_id, `by`) — one text layer into chars, words or lines.
+- `detach` (layer_id|layer_ids, page_id) — bake a rule (formula, gallery, motion rule) into what it draws, for hand editing.
 
 ### `append_page`
 Add ONE page to a carousel (raw `layers_shorthand` or `template_ref`+`slots`). Repeat until `next_action.remaining==0`, then seal_design. Keep ONE palette + heading font across pages. An existing `page_id` + `replace:true` overwrites that page IN PLACE (order + other pages untouched) — the way to fix one deck page; without `replace` it renames to `<id>-2`.
@@ -139,12 +156,12 @@ Inspect/preview, export, editor link, and the four advanced subsystems folded on
 
 ### `render_preview`
 Render to a PNG returned INLINE so you can SEE the design (no file). Pair with diagnose_design.
-- **Req:** `design_path`. **Opt:** `page_id`, `scale`, `max_edge`, `full`.
+- **Req:** `design_path`. **Opt:** `page_id`, `scale`, `max_edge`, `full`, `changed_only`.
 - **Cost:** downscaled to a **960px longest edge by default** (~¼ the image tokens of a full render) — enough to judge layout, overlap, hierarchy and colour. The response quotes `pixels` + `est_image_tokens` so a verification loop can be budgeted. `full:true` (or an explicit `scale`) opts into full resolution; use it to read fine copy.
 
 ### `diagnose_design`
 Troubleshooter — off-canvas, collisions, misalignment, tiny/low-contrast text, missing background, weak hierarchy. Run before seal_design.
-- **Req:** `design_path`. **Opt:** `page_id`, `heal`, `max_rounds`, `dry_run`, `review`.
+- **Req:** `design_path`. **Opt:** `page_id`, `heal`, `max_rounds`, `dry_run`, `review`, `gate`.
 - **`review:true` MEASURES how each page spends its canvas** (`src/mcp/engine/layout-review.ts` + pure `layout-measure.ts`). Each page renders twice at 480 px — the ground alone (full-bleed fills at the bottom, a preset's own backdrop included) and the whole page — and the difference is what a viewer sees on top of the ground, whatever the layer types. Per page: `ink` (share painted), `occupied` (share the content spans, gaps under a 40 px cell included), `content_box` + margins, `empty` (up to three largest empty rectangles, px + share), `balance` (centre of visual weight, offset from centre, left/right + top/bottom split), `thirds` (3×3 occupancy), `components` (largest parts on the canvas and their share — containers opened), `type_scale`, and `notes` for the facts a viewer notices (one empty area ≥20%, weight ≥8% off centre, a content-bearing part ≥40% of the canvas, content spanning <60% of the width). Numbers and places only — no fixes, no taste (§0.4). Off-canvas clips are culled first (the resvg abort). A page that MOVES also gets `motion` (`layout-review-motion.ts`): each shot (its markers, or the whole piece) posed at its rest — the moment the lint judges it (`shotRests` in motion-lint.ts) — and measured like a still (`ink`, `occupied`, `empty`, `balance`, notes), with `rest_ms` (lint's rest: a slow drift does not break it), `still_ms` (nothing moving at all) and `framing_px` (world px across the camera's frame). Time notes: shots never still for 1 s, and ≥60% of shots framed at one size (the slide-deck-scrolled smell). A camera world's authored frame is its top-left, so its `motion.shots` are what the viewer sees; up to 16 shots, one rasteriser batch per page. Each review is kept in `.mcp_versions/<name>.review.json` (`layout-review-compare.ts`): the next `review:true` answers `since_last` per page — deltas of `ink`, `occupied`, `empty_max`, `weight_off` (distance of the weight from centre) and the note KINDS `resolved` / `new` (a note's numbers change with every edit, its kind — empty_area, weight_across, oversized:<id>, `<shot>/never_still` … — does not). Pages not reviewed keep their baseline. The loop: review → `edit_layer move/scale` → review. Found live: a 1920×1080 video's dead space and an off-centre closing card were caught by the user, never by a check.
 - **`heal:true` makes it a LOOP** — diagnose → fix → re-diagnose, until clean or until a pass fixes nothing (progress is the stop condition, not a round count). Repairs **spatial correctness and legibility only**: a preset whose content left the canvas is re-laid out *from its stored spec* at the size it actually has, stranded layers come back on-canvas, sub-14px text is raised, a missing ground is filled, invisible text re-lit, positionless layers flowed.
 - It **never** touches palette, hierarchy, composition or copy — those return as `for_you_to_judge`, because a loop that re-made aesthetic calls would converge every design on one look (CLAUDE.md §0.4). The reply keeps three lists apart: `fixed`, `could_not_fix` (allowed but impossible — usually too much content), and `for_you_to_judge`.
@@ -202,6 +219,9 @@ Animation timeline + motion export. **Req:** `op`, `design_path`.
   - `parent` (layer_id|layer_ids, to, clear) — After Effects parenting: move, turn and scale with `to` about its anchor. `null` (req layer_id; x, y, width, height, layer_ids) — an invisible controller to parent to.
   - `lint` — the time-aware checks, read-only. `camera` takes `world` + region targets; every time takes `"marker±ms"` or `"layer.in|out|start|end"`.
 - `motion_path` (layer_ids, path, duration, `delay`, loop, easing, auto_rotate) — travel along a curve; inside a precomp it runs on the precomp's clock.
+- `retime` (at, shift_ms) — ripple edit on the scene clock. `loop` (layer_id; mode cycle|pingpong|offset) · `drive` (layer_id, channel, driver) · `depth` (depths) — loopOut, linked channels, 2.5D parallax.
+- `video` (layer_id; in, out, offset_ms, duration_ms, speed, split_at, freeze, ramp, color, key, clip_transition…) — edit a clip.
+- `export_status` (job_id) — progress of a background export, then its receipt.
 - The rest (`sequence`, `track`, `text`, `wiggle`, `camera`, `morph`, `frame`, `scene`, `audio`, `beats`, `captions`, …) — see [MOTION.md](MOTION.md) §3.
 
 ---

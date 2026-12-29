@@ -51,7 +51,7 @@ The rig that hardened v0.1.0 — keep it institutional:
 ```
 
 Next planned use: drive a mid-size model through the claude.lab harness and
-vision-review the results (operator-scheduled — see ROADMAP).
+vision-review the results (operator-scheduled — see BACKLOG).
 
 ## 4. Infra-vs-engine triage (institutional knowledge, must stay applied)
 
